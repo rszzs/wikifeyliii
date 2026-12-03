@@ -1,0 +1,120 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --wiki-bg: #ffffff;
+    --wiki-surface: #f8f9fa;
+    --wiki-surface-subtle: #eaecf0;
+    --wiki-border: #a2a9b1;
+    --wiki-border-subtle: #c8ccd1;
+    --wiki-border-hairline: #eaecf0;
+    --wiki-text: #202122;
+    --wiki-text-muted: #54595d;
+    --wiki-link: #3366cc;
+    --wiki-link-hover: #2a4b8d;
+    --wiki-redlink: #d33;
+    --wiki-green: #14866d;
+    --wiki-font-sans: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+    --wiki-font-serif: "Amiri", "Georgia", "Times New Roman", serif;
+    --wiki-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+
+  .dark {
+    --wiki-bg: #101418;
+    --wiki-surface: #181e24;
+    --wiki-surface-subtle: #20272e;
+    --wiki-border: #54595d;
+    --wiki-border-subtle: #3a3d42;
+    --wiki-border-hairline: #272c33;
+    --wiki-text: #eaecf0;
+    --wiki-text-muted: #a2a9b1;
+    --wiki-link: #6b9eff;
+    --wiki-link-hover: #8fb8ff;
+    --wiki-redlink: #ff6b6b;
+    --wiki-green: #2ab896;
+  }
+
+  html {
+    font-family: var(--wiki-font-sans);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--wiki-bg);
+    color: var(--wiki-text);
+    margin: 0;
+  }
+}
+
+.font-wiki-serif {
+  font-family: var(--wiki-font-serif);
+}
+
+.font-wiki-sans {
+  font-family: var(--wiki-font-sans);
+}
+
+.font-wiki-mono {
+  font-family: var(--wiki-font-mono);
+}
+
+/* Official Wikipedia Link Styling */
+.wiki-link {
+  color: var(--wiki-link);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.wiki-link:hover {
+  text-decoration: underline;
+  color: var(--wiki-link-hover);
+}
+
+.wiki-redlink {
+  color: var(--wiki-redlink);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.wiki-redlink:hover {
+  text-decoration: underline;
+}
+
+/* Vector 2022 Text Size Scales */
+.wiki-scale-small {
+  font-size: 0.875rem;
+  line-height: 1.75;
+}
+
+.wiki-scale-standard {
+  font-size: 0.96875rem;
+  line-height: 1.82;
+}
+
+.wiki-scale-large {
+  font-size: 1.09375rem;
+  line-height: 1.88;
+}
+
+/* Tabular numerals for encyclopedic dates, stats, and revision byte counts */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Print Stylesheet for "نسخة للطباعة" */
+@media print {
+  .wiki-no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .wiki-print-full {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+}

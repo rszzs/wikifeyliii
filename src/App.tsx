@@ -1,0 +1,964 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { X } from 'lucide-react';
+import {
+  INITIAL_ARTICLES,
+  INITIAL_RECENT_CHANGES,
+} from './data/wikiData';
+import {
+  AppearanceSettings,
+  ArticleTab,
+  RecentChangeEntry,
+  WikiArticle,
+  WikiRoute,
+  WikiUserAccount,
+} from './types/wiki';
+import {
+  estimateBytes,
+  normalizeWikiSlug,
+  wikitextToLeadAndSections,
+} from './utils/wikiParser';
+import {
+  handleSpaLinkClick,
+  routeToUrl,
+  updatePageSeo,
+  urlToRoute,
+} from './utils/seoManager';
+import { WikiHeader } from './components/WikiHeader';
+import {
+  AppearancePanelContent,
+  ArticleTocSidebar,
+  MainMenuDrawer,
+  MainNavContent,
+} from './components/WikiSidebars';
+import { MainPageView } from './components/MainPageView';
+import { ArticleView } from './components/ArticleView';
+import { AuthPages } from './components/AuthPages';
+import {
+  CategoriesIndexView,
+  CategoryPageView,
+  ContributionsView,
+  CreateArticleView,
+  HelpPageView,
+  PortalPageView,
+  PortalsIndexView,
+  PreferencesView,
+  RecentChangesView,
+  SearchPageView,
+  WatchlistView,
+} from './components/SpecialPages';
+
+const STORAGE_KEYS = {
+  ARTICLES: 'wikifeyli_v6_articles',
+  CHANGES: 'wikifeyli_v6_changes',
+  ACCOUNTS: 'wikifeyli_v6_accounts',
+  SESSION: 'wikifeyli_v6_session',
+  APPEARANCE: 'wikifeyli_v6_appearance',
+};
+
+function formatArabicTimestamp(): string {
+  const now = new Date();
+  const months = [
+    'يناير',
+    'فبراير',
+    'مارس',
+    'أبريل',
+    'مايو',
+    'يونيو',
+    'يوليو',
+    'أغسطس',
+    'سبتمبر',
+    'أكتوبر',
+    'نوفمبر',
+    'ديسمبر',
+  ];
+  const day = String(now.getDate()).padStart(2, '0');
+  const month = months[now.getMonth()];
+  const year = now.getFullYear();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  return `${day} ${month} ${year}، ${hh}:${mm}`;
+}
+
+function loadJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export default function App() {
+  const [articles, setArticles] = useState<WikiArticle[]>(() =>
+    loadJson<WikiArticle[]>(STORAGE_KEYS.ARTICLES, INITIAL_ARTICLES)
+  );
+  const [recentChanges, setRecentChanges] = useState<RecentChangeEntry[]>(() =>
+    loadJson<RecentChangeEntry[]>(STORAGE_KEYS.CHANGES, INITIAL_RECENT_CHANGES)
+  );
+  const [accounts, setAccounts] = useState<WikiUserAccount[]>(() =>
+    loadJson<WikiUserAccount[]>(STORAGE_KEYS.ACCOUNTS, [
+      {
+        username: 'محرر_فيلي',
+        passwordHash: 'demo1234',
+        email: 'editor@wikifeyli.org',
+        joinedAt: '12 مارس 2024',
+        signature: 'محرر_فيلي',
+        watchlist: ['الكرد_الفيليون', 'خانقين', 'ويكي_فيلي'],
+      },
+    ])
+  );
+  const [activeUsername, setActiveUsername] = useState<string | null>(() =>
+    loadJson<string | null>(STORAGE_KEYS.SESSION, null)
+  );
+  const [appearance, setAppearance] = useState<AppearanceSettings>(() =>
+    loadJson<AppearanceSettings>(STORAGE_KEYS.APPEARANCE, {
+      textSize: 'standard',
+      width: 'standard',
+      colorMode: 'light',
+    })
+  );
+
+  const [route, setRoute] = useState<WikiRoute>(() =>
+    urlToRoute(window.location.pathname, window.location.search)
+  );
+  const [mainMenuOpen, setMainMenuOpen] = useState(false);
+  const [appearanceDrawerOpen, setAppearanceDrawerOpen] = useState(false);
+  const [appearancePinned, setAppearancePinned] = useState(true);
+  const [tocHidden, setTocHidden] = useState(false);
+  const [activeSectionId, setActiveSectionId] = useState('top');
+
+  // Persist state
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.ARTICLES, JSON.stringify(articles));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [articles]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.CHANGES, JSON.stringify(recentChanges));
+    } catch {
+      // ignore
+    }
+  }, [recentChanges]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(accounts));
+    } catch {
+      // ignore
+    }
+  }, [accounts]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(activeUsername));
+    } catch {
+      // ignore
+    }
+  }, [activeUsername]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.APPEARANCE, JSON.stringify(appearance));
+    } catch {
+      // ignore
+    }
+  }, [appearance]);
+
+  // Apply Dark Mode to documentElement cleanly
+  useEffect(() => {
+    const root = document.documentElement;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+
+    const applyTheme = () => {
+      const shouldBeDark =
+        appearance.colorMode === 'dark' ||
+        (appearance.colorMode === 'auto' && media.matches);
+      root.classList.toggle('dark', shouldBeDark);
+    };
+
+    applyTheme();
+    media.addEventListener('change', applyTheme);
+    return () => media.removeEventListener('change', applyTheme);
+  }, [appearance.colorMode]);
+
+  const currentUser = useMemo(
+    () => accounts.find((a) => a.username === activeUsername) || null,
+    [accounts, activeUsername]
+  );
+
+  const articleLookup = useMemo(() => {
+    const map = new Map<string, WikiArticle>();
+    articles.forEach((art) => {
+      map.set(art.slug, art);
+      map.set(normalizeWikiSlug(art.title), art);
+    });
+    return map;
+  }, [articles]);
+
+  const activeArticle =
+    route.view === 'article' ? articleLookup.get(route.slug) || null : null;
+
+  // Sync browser Back/Forward navigation with WikiRoute
+  useEffect(() => {
+    const handlePopState = () => {
+      setRoute(urlToRoute(window.location.pathname, window.location.search));
+      setActiveSectionId('top');
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Dynamic SEO metadata, canonical URL, OpenGraph/Twitter tags, and Schema.org JSON-LD
+  useEffect(() => {
+    updatePageSeo({
+      route,
+      activeArticle,
+      totalArticles: articles.length,
+    });
+  }, [route, activeArticle, articles.length]);
+
+  // Scroll spy for Article TOC
+  useEffect(() => {
+    if (route.view !== 'article' || !activeArticle || (route.tab && route.tab !== 'read')) {
+      return;
+    }
+
+    const sectionIds = [
+      ...activeArticle.sections.map((s) => s.id),
+      'sec_see_also',
+      'sec_references',
+    ];
+
+    const onScroll = () => {
+      if (window.scrollY < 160) {
+        setActiveSectionId('top');
+        return;
+      }
+      let current = 'top';
+      for (const id of sectionIds) {
+        const el = document.getElementById(id);
+        if (el) {
+          const rect = el.getBoundingClientRect();
+          if (rect.top <= 140) {
+            current = id;
+          }
+        }
+      }
+      setActiveSectionId(current);
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [route, activeArticle]);
+
+  const navigate = (nextRoute: WikiRoute) => {
+    const nextUrl = routeToUrl(nextRoute);
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (nextUrl !== currentUrl) {
+      window.history.pushState(null, '', nextUrl);
+    }
+    setRoute(nextRoute);
+    setActiveSectionId('top');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleRandomArticle = () => {
+    const pool = articles.filter(
+      (a) => route.view !== 'article' || a.slug !== route.slug
+    );
+    const chosen =
+      pool[Math.floor(Math.random() * pool.length)] || articles[0];
+    if (chosen) {
+      navigate({ view: 'article', slug: chosen.slug });
+    }
+  };
+
+  const handleToggleWatch = (slug: string) => {
+    if (!currentUser) {
+      navigate({
+        view: 'login',
+        returnTo: { view: 'article', slug },
+      });
+      return;
+    }
+    setAccounts((prev) =>
+      prev.map((acc) => {
+        if (acc.username !== currentUser.username) return acc;
+        const exists = acc.watchlist.includes(slug);
+        return {
+          ...acc,
+          watchlist: exists
+            ? acc.watchlist.filter((s) => s !== slug)
+            : [...acc.watchlist, slug],
+        };
+      })
+    );
+  };
+
+  const handleLogin = (username: string, password: string): string | null => {
+    const found = accounts.find(
+      (a) => a.username.toLowerCase() === username.toLowerCase()
+    );
+    if (!found) {
+      return 'اسم المستخدم غير مسجل. يمكنك إنشاء حساب جديد مجاناً.';
+    }
+    if (found.passwordHash !== password) {
+      return 'كلمة المرور غير صحيحة. يرجى التحقق والمحاولة مرة أخرى.';
+    }
+    setActiveUsername(found.username);
+    const returnTo =
+      route.view === 'login' && route.returnTo ? route.returnTo : { view: 'main' as const };
+    navigate(returnTo);
+    return null;
+  };
+
+  const handleRegister = (
+    username: string,
+    password: string,
+    email?: string
+  ): string | null => {
+    const exists = accounts.some(
+      (a) => a.username.toLowerCase() === username.toLowerCase()
+    );
+    if (exists) {
+      return 'اسم المستخدم مستخدم بالفعل. اختر اسماً آخر.';
+    }
+    const newAccount: WikiUserAccount = {
+      username,
+      passwordHash: password,
+      email,
+      joinedAt: formatArabicTimestamp().split('،')[0],
+      signature: username,
+      watchlist: ['الكرد_الفيليون'],
+    };
+    setAccounts((prev) => [...prev, newAccount]);
+    setActiveUsername(username);
+    const returnTo =
+      route.view === 'register' && route.returnTo
+        ? route.returnTo
+        : { view: 'main' as const };
+    navigate(returnTo);
+    return null;
+  };
+
+  const handleQuickDemoLogin = () => {
+    setActiveUsername('محرر_فيلي');
+    const returnTo =
+      (route.view === 'login' || route.view === 'register') && route.returnTo
+        ? route.returnTo
+        : { view: 'main' as const };
+    navigate(returnTo);
+  };
+
+  const handleSaveEdit = (
+    slug: string,
+    newWikitext: string,
+    summary: string,
+    minor: boolean,
+    watch: boolean
+  ) => {
+    const timestamp = formatArabicTimestamp();
+    const author = currentUser?.username || 'زائر_غير_مسجل';
+    const parsed = wikitextToLeadAndSections(newWikitext);
+    const newBytes = estimateBytes(newWikitext);
+
+    let updatedTitle = slug;
+    let deltaBytes = 0;
+
+    setArticles((prev) =>
+      prev.map((art) => {
+        if (art.slug !== slug) return art;
+        updatedTitle = art.title;
+        const oldBytes = art.revisions[0]?.sizeBytes || newBytes;
+        deltaBytes = newBytes - oldBytes;
+
+        const newRev = {
+          id: `rev_${slug}_${Date.now()}`,
+          timestamp,
+          author,
+          summary,
+          minor,
+          sizeBytes: newBytes,
+          deltaBytes,
+          contentSnapshot: newWikitext,
+        };
+
+        return {
+          ...art,
+          leadParagraphs: parsed.leadParagraphs,
+          sections: parsed.sections,
+          lastModified: timestamp,
+          revisions: [newRev, ...art.revisions],
+        };
+      })
+    );
+
+    setRecentChanges((prev) => [
+      {
+        id: `rc_${Date.now()}`,
+        articleSlug: slug,
+        articleTitle: updatedTitle,
+        namespace: 'مقالة',
+        timestamp,
+        author,
+        summary,
+        minor,
+        isNew: false,
+        deltaBytes,
+        sizeBytes: newBytes,
+      },
+      ...prev,
+    ]);
+
+    if (watch && currentUser && !currentUser.watchlist.includes(slug)) {
+      handleToggleWatch(slug);
+    }
+  };
+
+  const handleAddTalkTopic = (slug: string, title: string, body: string) => {
+    const timestamp = formatArabicTimestamp();
+    const author = currentUser?.username || 'زائر_غير_مسجل';
+    let artTitle = slug;
+
+    setArticles((prev) =>
+      prev.map((art) => {
+        if (art.slug !== slug) return art;
+        artTitle = art.title;
+        return {
+          ...art,
+          talkTopics: [
+            {
+              id: `topic_${Date.now()}`,
+              title,
+              author,
+              timestamp,
+              body,
+              replies: [],
+            },
+            ...art.talkTopics,
+          ],
+        };
+      })
+    );
+
+    setRecentChanges((prev) => [
+      {
+        id: `rc_talk_${Date.now()}`,
+        articleSlug: slug,
+        articleTitle: artTitle,
+        namespace: 'نقاش',
+        timestamp,
+        author,
+        summary: `/* ${title} */ موضوع نقاش جديد`,
+        minor: false,
+        isNew: false,
+        deltaBytes: estimateBytes(body),
+        sizeBytes: estimateBytes(body),
+      },
+      ...prev,
+    ]);
+  };
+
+  const handleReplyTalkTopic = (
+    slug: string,
+    topicId: string,
+    body: string
+  ) => {
+    const timestamp = formatArabicTimestamp();
+    const author = currentUser?.username || 'زائر_غير_مسجل';
+
+    setArticles((prev) =>
+      prev.map((art) => {
+        if (art.slug !== slug) return art;
+        return {
+          ...art,
+          talkTopics: art.talkTopics.map((t) =>
+            t.id === topicId
+              ? {
+                  ...t,
+                  replies: [
+                    ...t.replies,
+                    { id: `rep_${Date.now()}`, author, timestamp, body },
+                  ],
+                }
+              : t
+          ),
+        };
+      })
+    );
+  };
+
+  const handleCreateArticle = (data: {
+    title: string;
+    shortDescription: string;
+    categories: string[];
+    infoboxSubtitle: string;
+    wikitext: string;
+  }): string | null => {
+    const slug = normalizeWikiSlug(data.title);
+    if (articleLookup.has(slug)) {
+      return 'توجد مقالة بهذا العنوان بالفعل. يمكنك البحث عنها وتعديلها مباشرة.';
+    }
+
+    const timestamp = formatArabicTimestamp();
+    const author = currentUser?.username || 'زائر_غير_مسجل';
+    const parsed = wikitextToLeadAndSections(data.wikitext);
+    const bytes = estimateBytes(data.wikitext);
+
+    const newArticle: WikiArticle = {
+      slug,
+      title: data.title,
+      shortDescription: data.shortDescription,
+      featuredStatus: 'standard',
+      leadParagraphs: parsed.leadParagraphs,
+      infobox: data.infoboxSubtitle
+        ? {
+            title: data.title,
+            subtitle: data.infoboxSubtitle,
+            rows: [
+              { label: 'التصنيف الرئيسي', value: data.categories[0] || 'عام' },
+              { label: 'تاريخ الإنشاء', value: timestamp.split('،')[0] },
+            ],
+          }
+        : undefined,
+      sections: parsed.sections,
+      seeAlso: ['الكرد الفيليون', 'ويكي فيلي'],
+      references: [],
+      categories: data.categories,
+      portals: data.categories.slice(0, 2),
+      interwiki: [],
+      lastModified: timestamp,
+      revisions: [
+        {
+          id: `rev_${slug}_${Date.now()}`,
+          timestamp,
+          author,
+          summary: 'إنشاء مقالة جديدة',
+          minor: false,
+          isNew: true,
+          sizeBytes: bytes,
+          deltaBytes: bytes,
+          contentSnapshot: data.wikitext,
+        },
+      ],
+      talkTopics: [],
+    };
+
+    setArticles((prev) => [newArticle, ...prev]);
+    setRecentChanges((prev) => [
+      {
+        id: `rc_new_${Date.now()}`,
+        articleSlug: slug,
+        articleTitle: data.title,
+        namespace: 'مقالة',
+        timestamp,
+        author,
+        summary: 'إنشاء مقالة جديدة',
+        minor: false,
+        isNew: true,
+        deltaBytes: bytes,
+        sizeBytes: bytes,
+      },
+      ...prev,
+    ]);
+
+    navigate({ view: 'article', slug });
+    return null;
+  };
+
+  const textScaleClass =
+    appearance.textSize === 'small'
+      ? 'wiki-scale-small'
+      : appearance.textSize === 'large'
+      ? 'wiki-scale-large'
+      : 'wiki-scale-standard';
+
+  const containerMaxClass =
+    appearance.width === 'wide' ? 'max-w-[1596px]' : 'max-w-[1400px]';
+
+  const totalRevisions = useMemo(
+    () => articles.reduce((sum, a) => sum + a.revisions.length, 0),
+    [articles]
+  );
+
+  const isReadingArticle =
+    route.view === 'article' &&
+    activeArticle !== null &&
+    (!route.tab || route.tab === 'read');
+
+  return (
+    <div className="min-h-screen flex flex-col bg-white dark:bg-[#101418] text-[#202122] dark:text-[#eaecf0]">
+      {/* Official Vector 2022 Top Header */}
+      <WikiHeader
+        articles={articles}
+        currentUser={currentUser}
+        onNavigate={navigate}
+        onToggleMainMenu={() => setMainMenuOpen((o) => !o)}
+        onToggleAppearanceDrawer={() => setAppearanceDrawerOpen((o) => !o)}
+        onLogout={() => {
+          setActiveUsername(null);
+          navigate({ view: 'main' });
+        }}
+      />
+
+      {/* Collapsible Main Navigation Drawer */}
+      <MainMenuDrawer
+        open={mainMenuOpen}
+        onClose={() => setMainMenuOpen(false)}
+        onNavigate={navigate}
+        onRandomArticle={handleRandomArticle}
+      />
+
+      {/* Mobile/Tablet Appearance Slide-over Drawer */}
+      {appearanceDrawerOpen && (
+        <div className="wiki-no-print fixed inset-0 z-50 flex justify-end xl:hidden">
+          <div
+            className="fixed inset-0 bg-black/35"
+            onClick={() => setAppearanceDrawerOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="relative z-10 w-64 max-w-[82vw] h-full bg-white dark:bg-[#101418] border-r border-[#a2a9b1] dark:border-[#3a3d42] shadow-lg p-4 overflow-y-auto">
+            <div className="flex justify-end mb-2">
+              <button
+                type="button"
+                onClick={() => setAppearanceDrawerOpen(false)}
+                aria-label="إغلاق المظهر"
+                className="p-1.5 rounded hover:bg-[#eaecf0] dark:hover:bg-[#20272e] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <AppearancePanelContent
+              appearance={appearance}
+              onChange={setAppearance}
+            />
+          </aside>
+        </div>
+      )}
+
+      {/* Official Vector 2022 Three-Column RTL Shell */}
+      <div
+        className={`flex-1 w-full ${containerMaxClass} mx-auto px-3 sm:px-6 py-5 flex gap-6 lg:gap-8 items-start`}
+      >
+        {/* Start Rail (Right in RTL): Sticky TOC on Articles, or Pinned Navigation on Main/Special Pages */}
+        <aside className="wiki-no-print hidden lg:block w-[200px] xl:w-[215px] shrink-0">
+          {isReadingArticle && activeArticle ? (
+            <ArticleTocSidebar
+              article={activeArticle}
+              activeSectionId={activeSectionId}
+              tocHidden={tocHidden}
+              onToggleHide={() => setTocHidden((h) => !h)}
+              onJumpToSection={(id) => {
+                setActiveSectionId(id);
+                if (id === 'top') {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                } else {
+                  document
+                    .getElementById(id)
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+              }}
+            />
+          ) : (
+            <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pl-2">
+              <MainNavContent
+                onNavigate={navigate}
+                onRandomArticle={handleRandomArticle}
+              />
+            </div>
+          )}
+        </aside>
+
+        {/* Center Column: Primary Encyclopedia Content */}
+        <main className={`wiki-print-full flex-1 min-w-0 ${textScaleClass}`}>
+          {route.view === 'main' && (
+            <MainPageView
+              articles={articles}
+              articleLookup={articleLookup}
+              onNavigate={navigate}
+              onCreateRedLink={(title) =>
+                navigate({ view: 'create_article', initialTitle: title })
+              }
+            />
+          )}
+
+          {route.view === 'article' && activeArticle && (
+            <ArticleView
+              article={activeArticle}
+              activeTab={route.tab || 'read'}
+              editSectionId={route.editSectionId}
+              articleLookup={articleLookup}
+              currentUser={currentUser}
+              isWatched={Boolean(
+                currentUser?.watchlist.includes(activeArticle.slug)
+              )}
+              onToggleWatch={handleToggleWatch}
+              onChangeTab={(tab: ArticleTab, editSectionId?: string) =>
+                navigate({
+                  view: 'article',
+                  slug: activeArticle.slug,
+                  tab,
+                  editSectionId,
+                })
+              }
+              onNavigate={navigate}
+              onCreateRedLink={(title) =>
+                navigate({ view: 'create_article', initialTitle: title })
+              }
+              onSaveEdit={handleSaveEdit}
+              onAddTalkTopic={handleAddTalkTopic}
+              onReplyTalkTopic={handleReplyTalkTopic}
+            />
+          )}
+
+          {route.view === 'article' && !activeArticle && (
+            <div className="space-y-4">
+              <h1 className="font-wiki-serif text-2xl pb-2 border-b border-[#a2a9b1] dark:border-[#3a3d42]">
+                الصفحة غير موجودة
+              </h1>
+              <p className="text-sm text-[#54595d] dark:text-[#a2a9b1]">
+                لا توجد مقالة بعنوان «{route.slug.replace(/_/g, ' ')}» في ويكي فيلي بعد.
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  navigate({
+                    view: 'create_article',
+                    initialTitle: route.slug.replace(/_/g, ' '),
+                  })
+                }
+                className="px-4 py-2 text-sm font-semibold bg-[#3366cc] text-white rounded-[2px] cursor-pointer"
+              >
+                أنشئ هذه المقالة الآن
+              </button>
+            </div>
+          )}
+
+          {route.view === 'category' && (
+            <CategoryPageView
+              categoryName={route.name}
+              articles={articles}
+              onNavigate={navigate}
+            />
+          )}
+
+          {route.view === 'categories_index' && (
+            <CategoriesIndexView articles={articles} onNavigate={navigate} />
+          )}
+
+          {route.view === 'portal' && (
+            <PortalPageView
+              portalName={route.name}
+              articles={articles}
+              articleLookup={articleLookup}
+              onNavigate={navigate}
+              onCreateRedLink={(title) =>
+                navigate({ view: 'create_article', initialTitle: title })
+              }
+            />
+          )}
+
+          {route.view === 'portals_index' && (
+            <PortalsIndexView articles={articles} onNavigate={navigate} />
+          )}
+
+          {route.view === 'search' && (
+            <SearchPageView
+              initialQuery={route.query}
+              articles={articles}
+              onNavigate={navigate}
+            />
+          )}
+
+          {(route.view === 'login' || route.view === 'register') && (
+            <AuthPages
+              mode={route.view}
+              totalArticles={articles.length}
+              totalRevisions={totalRevisions}
+              onLogin={handleLogin}
+              onRegister={handleRegister}
+              onQuickDemoLogin={handleQuickDemoLogin}
+              onNavigate={navigate}
+            />
+          )}
+
+          {route.view === 'recent_changes' && (
+            <RecentChangesView changes={recentChanges} onNavigate={navigate} />
+          )}
+
+          {route.view === 'watchlist' && (
+            <WatchlistView
+              currentUser={currentUser}
+              articles={articles}
+              onToggleWatch={handleToggleWatch}
+              onNavigate={navigate}
+            />
+          )}
+
+          {route.view === 'contributions' && (
+            <ContributionsView
+              username={
+                route.username || currentUser?.username || 'محرر_فيلي'
+              }
+              changes={recentChanges}
+              onNavigate={navigate}
+            />
+          )}
+
+          {route.view === 'create_article' && (
+            <CreateArticleView
+              initialTitle={route.initialTitle}
+              articles={articles}
+              articleLookup={articleLookup}
+              onCreate={handleCreateArticle}
+              onNavigate={navigate}
+            />
+          )}
+
+          {route.view === 'preferences' && (
+            <PreferencesView
+              currentUser={currentUser}
+              appearance={appearance}
+              onChangeAppearance={setAppearance}
+              onNavigate={navigate}
+            />
+          )}
+
+          {route.view === 'help' && <HelpPageView onNavigate={navigate} />}
+        </main>
+
+        {/* End Rail (Left in RTL): Official Vector 2022 Appearance Panel */}
+        <aside className="wiki-no-print hidden xl:block w-[190px] shrink-0">
+          <div className="sticky top-20">
+            {appearancePinned ? (
+              <AppearancePanelContent
+                appearance={appearance}
+                onChange={setAppearance}
+                onHide={() => setAppearancePinned(false)}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAppearancePinned(true)}
+                className="px-2.5 py-1.5 text-xs bg-[#f8f9fa] dark:bg-[#181e24] border border-[#c8ccd1] dark:border-[#3a3d42] rounded-[2px] hover:bg-[#eaecf0] dark:hover:bg-[#20272e] cursor-pointer"
+              >
+                إظهار المظهر
+              </button>
+            )}
+          </div>
+        </aside>
+      </div>
+
+      {/* Official Wikipedia Footer */}
+      <footer className="wiki-no-print mt-10 border-t border-[#a2a9b1] dark:border-[#3a3d42] bg-[#f8f9fa] dark:bg-[#14191f] text-xs text-[#54595d] dark:text-[#a2a9b1]">
+        <div
+          className={`${containerMaxClass} mx-auto px-4 sm:px-6 py-6 space-y-3`}
+        >
+          <p className="leading-relaxed">
+            النصوص منشورة في{' '}
+            <a
+              href={routeToUrl({ view: 'article', slug: 'ويكي_فيلي' })}
+              onClick={(e) =>
+                handleSpaLinkClick(e, () =>
+                  navigate({ view: 'article', slug: 'ويكي_فيلي' })
+                )
+              }
+              className="wiki-link font-semibold"
+            >
+              ويكي فيلي — الموسوعة الحرة للكرد الفيليين
+            </a>{' '}
+            برخصة المشاع الإبداعي النسبة-الترخيص بالمثل 4.0.
+          </p>
+
+          <nav
+            aria-label="روابط تذييل ويكي فيلي"
+            className="flex flex-wrap items-center gap-x-4 gap-y-1.5"
+          >
+            <a
+              href={routeToUrl({ view: 'main' })}
+              onClick={(e) =>
+                handleSpaLinkClick(e, () => navigate({ view: 'main' }))
+              }
+              className="wiki-link"
+            >
+              الصفحة الرئيسية
+            </a>
+            <a
+              href={routeToUrl({ view: 'article', slug: 'ويكي_فيلي' })}
+              onClick={(e) =>
+                handleSpaLinkClick(e, () =>
+                  navigate({ view: 'article', slug: 'ويكي_فيلي' })
+                )
+              }
+              className="wiki-link"
+            >
+              حول ويكي فيلي
+            </a>
+            <a
+              href={routeToUrl({ view: 'categories_index' })}
+              onClick={(e) =>
+                handleSpaLinkClick(e, () =>
+                  navigate({ view: 'categories_index' })
+                )
+              }
+              className="wiki-link"
+            >
+              التصنيفات الرسمية
+            </a>
+            <a
+              href={routeToUrl({ view: 'portals_index' })}
+              onClick={(e) =>
+                handleSpaLinkClick(e, () =>
+                  navigate({ view: 'portals_index' })
+                )
+              }
+              className="wiki-link"
+            >
+              البوابات
+            </a>
+            <a
+              href={routeToUrl({ view: 'recent_changes' })}
+              onClick={(e) =>
+                handleSpaLinkClick(e, () =>
+                  navigate({ view: 'recent_changes' })
+                )
+              }
+              className="wiki-link"
+            >
+              أحدث التغييرات
+            </a>
+            <a
+              href={routeToUrl({ view: 'help' })}
+              onClick={(e) =>
+                handleSpaLinkClick(e, () => navigate({ view: 'help' }))
+              }
+              className="wiki-link"
+            >
+              مساعدة
+            </a>
+            <a
+              href={routeToUrl({ view: 'preferences' })}
+              onClick={(e) =>
+                handleSpaLinkClick(e, () => navigate({ view: 'preferences' }))
+              }
+              className="wiki-link"
+            >
+              تفضيلات المظهر
+            </a>
+            <a
+              href="/sitemap.xml"
+              className="wiki-link"
+            >
+              خريطة الموقع
+            </a>
+          </nav>
+        </div>
+      </footer>
+    </div>
+  );
+}

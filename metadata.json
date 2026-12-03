@@ -1,0 +1,8 @@
+{
+  "name": "ويكيبيديا، الموسوعة الحرة",
+  "description": "موسوعة حرة عربية بتصميم وهيكلة ويكيبيديا الرسمية (Vector 2022) مع التصنيفات والبوابات والمقالات الموسوعية والتحرير والتاريخ والتسجيل والتصفح الكامل.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
