@@ -461,6 +461,15 @@ async function startServer(): Promise<void> {
   const app = express();
   app.set('trust proxy', true);
 
+  // Never expose Hostinger PHP/SQL/htaccess or internal index files when running under Node
+  app.use((req, res, next) => {
+    if (/\.(php|sql|htaccess)$/i.test(req.path) || req.path === '/seo-index.json') {
+      res.status(404).end();
+      return;
+    }
+    next();
+  });
+
   // Dynamic sitemap matching active host
   app.get('/sitemap.xml', (req, res) => {
     const origin = resolveOrigin(req);

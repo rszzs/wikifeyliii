@@ -23,6 +23,15 @@ import {
   updatePageSeo,
   urlToRoute,
 } from './utils/seoManager';
+import {
+  apiLogin,
+  apiLogout,
+  apiRegister,
+  apiSaveArticle,
+  apiToggleWatch,
+  fetchBootstrap,
+  remoteUserToWikiAccount,
+} from './utils/wikiApi';
 import { WikiHeader } from './components/WikiHeader';
 import {
   AppearancePanelContent,
@@ -90,6 +99,9 @@ function loadJson<T>(key: string, fallback: T): T {
 }
 
 export default function App() {
+  const [storageMode, setStorageMode] = useState<'detecting' | 'mysql' | 'local'>('detecting');
+  const [remoteUser, setRemoteUser] = useState<WikiUserAccount | null>(null);
+
   const [articles, setArticles] = useState<WikiArticle[]>(() =>
     loadJson<WikiArticle[]>(STORAGE_KEYS.ARTICLES, INITIAL_ARTICLES)
   );
@@ -100,7 +112,7 @@ export default function App() {
     loadJson<WikiUserAccount[]>(STORAGE_KEYS.ACCOUNTS, [
       {
         username: 'محرر_فيلي',
-        passwordHash: 'demo1234',
+        passwordHash: '',
         email: 'editor@wikifeyli.org',
         joinedAt: '12 مارس 2024',
         signature: 'محرر_فيلي',
@@ -128,38 +140,82 @@ export default function App() {
   const [tocHidden, setTocHidden] = useState(false);
   const [activeSectionId, setActiveSectionId] = useState('top');
 
-  // Persist state
+  // Auto-detect Hostinger PHP/MySQL backend on mount and hydrate shared encyclopedia state
   useEffect(() => {
+    let cancelled = false;
+    fetchBootstrap().then((res) => {
+      if (cancelled) return;
+      if (res.mode === 'mysql') {
+        setStorageMode('mysql');
+        const dbArticles = res.articles || [];
+        const dbBySlug = new Map<string, WikiArticle>();
+        dbArticles.forEach((a) => dbBySlug.set(a.slug, a));
+
+        const baseSlugs = new Set(INITIAL_ARTICLES.map((a) => a.slug));
+        const brandNewFromDb = dbArticles.filter((a) => !baseSlugs.has(a.slug));
+        const mergedBase = INITIAL_ARTICLES.map(
+          (baseArt) => dbBySlug.get(baseArt.slug) || baseArt
+        );
+        setArticles([...brandNewFromDb, ...mergedBase]);
+
+        if (res.recentChanges && res.recentChanges.length > 0) {
+          const seen = new Set(res.recentChanges.map((r) => r.id));
+          setRecentChanges([
+            ...res.recentChanges,
+            ...INITIAL_RECENT_CHANGES.filter((r) => !seen.has(r.id)),
+          ]);
+        } else {
+          setRecentChanges(INITIAL_RECENT_CHANGES);
+        }
+
+        setRemoteUser(
+          res.currentUser ? remoteUserToWikiAccount(res.currentUser) : null
+        );
+      } else {
+        setStorageMode('local');
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Persist locally ONLY when running in offline preview mode (MySQL handles all storage on Hostinger)
+  useEffect(() => {
+    if (storageMode !== 'local') return;
     try {
       localStorage.setItem(STORAGE_KEYS.ARTICLES, JSON.stringify(articles));
     } catch {
       // ignore storage quota errors
     }
-  }, [articles]);
+  }, [articles, storageMode]);
 
   useEffect(() => {
+    if (storageMode !== 'local') return;
     try {
       localStorage.setItem(STORAGE_KEYS.CHANGES, JSON.stringify(recentChanges));
     } catch {
       // ignore
     }
-  }, [recentChanges]);
+  }, [recentChanges, storageMode]);
 
   useEffect(() => {
+    if (storageMode !== 'local') return;
     try {
       localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(accounts));
     } catch {
       // ignore
     }
-  }, [accounts]);
+  }, [accounts, storageMode]);
 
   useEffect(() => {
+    if (storageMode !== 'local') return;
     try {
       localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(activeUsername));
     } catch {
       // ignore
     }
-  }, [activeUsername]);
+  }, [activeUsername, storageMode]);
 
   useEffect(() => {
     try {
@@ -186,10 +242,10 @@ export default function App() {
     return () => media.removeEventListener('change', applyTheme);
   }, [appearance.colorMode]);
 
-  const currentUser = useMemo(
-    () => accounts.find((a) => a.username === activeUsername) || null,
-    [accounts, activeUsername]
-  );
+  const currentUser = useMemo(() => {
+    if (storageMode === 'mysql') return remoteUser;
+    return accounts.find((a) => a.username === activeUsername) || null;
+  }, [storageMode, remoteUser, accounts, activeUsername]);
 
   const articleLookup = useMemo(() => {
     const map = new Map<string, WikiArticle>();
@@ -286,6 +342,18 @@ export default function App() {
       });
       return;
     }
+
+    if (storageMode === 'mysql') {
+      void apiToggleWatch(slug).then((res) => {
+        if (res.ok) {
+          setRemoteUser((prev) =>
+            prev ? { ...prev, watchlist: res.watchlist } : prev
+          );
+        }
+      });
+      return;
+    }
+
     setAccounts((prev) =>
       prev.map((acc) => {
         if (acc.username !== currentUser.username) return acc;
@@ -300,28 +368,57 @@ export default function App() {
     );
   };
 
-  const handleLogin = (username: string, password: string): string | null => {
+  const handleLogin = async (
+    username: string,
+    password: string
+  ): Promise<string | null> => {
+    if (storageMode === 'mysql') {
+      const res = await apiLogin(username, password);
+      if (!res.ok) return res.error;
+      setRemoteUser(remoteUserToWikiAccount(res.user));
+      const returnTo =
+        route.view === 'login' && route.returnTo
+          ? route.returnTo
+          : { view: 'main' as const };
+      navigate(returnTo);
+      return null;
+    }
+
     const found = accounts.find(
       (a) => a.username.toLowerCase() === username.toLowerCase()
     );
     if (!found) {
       return 'اسم المستخدم غير مسجل. يمكنك إنشاء حساب جديد مجاناً.';
     }
-    if (found.passwordHash !== password) {
+    if (found.passwordHash && found.passwordHash !== password) {
       return 'كلمة المرور غير صحيحة. يرجى التحقق والمحاولة مرة أخرى.';
     }
     setActiveUsername(found.username);
     const returnTo =
-      route.view === 'login' && route.returnTo ? route.returnTo : { view: 'main' as const };
+      route.view === 'login' && route.returnTo
+        ? route.returnTo
+        : { view: 'main' as const };
     navigate(returnTo);
     return null;
   };
 
-  const handleRegister = (
+  const handleRegister = async (
     username: string,
     password: string,
     email?: string
-  ): string | null => {
+  ): Promise<string | null> => {
+    if (storageMode === 'mysql') {
+      const res = await apiRegister(username, password, email);
+      if (!res.ok) return res.error;
+      setRemoteUser(remoteUserToWikiAccount(res.user));
+      const returnTo =
+        route.view === 'register' && route.returnTo
+          ? route.returnTo
+          : { view: 'main' as const };
+      navigate(returnTo);
+      return null;
+    }
+
     const exists = accounts.some(
       (a) => a.username.toLowerCase() === username.toLowerCase()
     );
@@ -347,6 +444,7 @@ export default function App() {
   };
 
   const handleQuickDemoLogin = () => {
+    if (storageMode === 'mysql') return;
     setActiveUsername('محرر_فيلي');
     const returnTo =
       (route.view === 'login' || route.view === 'register') && route.returnTo
@@ -367,53 +465,53 @@ export default function App() {
     const parsed = wikitextToLeadAndSections(newWikitext);
     const newBytes = estimateBytes(newWikitext);
 
-    let updatedTitle = slug;
-    let deltaBytes = 0;
+    const existing = articles.find((a) => a.slug === slug);
+    if (!existing) return;
+
+    const oldBytes = existing.revisions[0]?.sizeBytes || newBytes;
+    const deltaBytes = newBytes - oldBytes;
+
+    const newRev = {
+      id: `rev_${slug}_${Date.now()}`,
+      timestamp,
+      author,
+      summary,
+      minor,
+      sizeBytes: newBytes,
+      deltaBytes,
+      contentSnapshot: newWikitext,
+    };
+
+    const updatedArticle: WikiArticle = {
+      ...existing,
+      leadParagraphs: parsed.leadParagraphs,
+      sections: parsed.sections,
+      lastModified: timestamp,
+      revisions: [newRev, ...existing.revisions],
+    };
+
+    const rcEntry: RecentChangeEntry = {
+      id: `rc_${Date.now()}`,
+      articleSlug: slug,
+      articleTitle: existing.title,
+      namespace: 'مقالة',
+      timestamp,
+      author,
+      summary,
+      minor,
+      isNew: false,
+      deltaBytes,
+      sizeBytes: newBytes,
+    };
 
     setArticles((prev) =>
-      prev.map((art) => {
-        if (art.slug !== slug) return art;
-        updatedTitle = art.title;
-        const oldBytes = art.revisions[0]?.sizeBytes || newBytes;
-        deltaBytes = newBytes - oldBytes;
-
-        const newRev = {
-          id: `rev_${slug}_${Date.now()}`,
-          timestamp,
-          author,
-          summary,
-          minor,
-          sizeBytes: newBytes,
-          deltaBytes,
-          contentSnapshot: newWikitext,
-        };
-
-        return {
-          ...art,
-          leadParagraphs: parsed.leadParagraphs,
-          sections: parsed.sections,
-          lastModified: timestamp,
-          revisions: [newRev, ...art.revisions],
-        };
-      })
+      prev.map((art) => (art.slug === slug ? updatedArticle : art))
     );
+    setRecentChanges((prev) => [rcEntry, ...prev]);
 
-    setRecentChanges((prev) => [
-      {
-        id: `rc_${Date.now()}`,
-        articleSlug: slug,
-        articleTitle: updatedTitle,
-        namespace: 'مقالة',
-        timestamp,
-        author,
-        summary,
-        minor,
-        isNew: false,
-        deltaBytes,
-        sizeBytes: newBytes,
-      },
-      ...prev,
-    ]);
+    if (storageMode === 'mysql') {
+      void apiSaveArticle(updatedArticle, rcEntry);
+    }
 
     if (watch && currentUser && !currentUser.watchlist.includes(slug)) {
       handleToggleWatch(slug);
@@ -423,45 +521,46 @@ export default function App() {
   const handleAddTalkTopic = (slug: string, title: string, body: string) => {
     const timestamp = formatArabicTimestamp();
     const author = currentUser?.username || 'زائر_غير_مسجل';
-    let artTitle = slug;
+    const existing = articles.find((a) => a.slug === slug);
+    if (!existing) return;
+
+    const updatedArticle: WikiArticle = {
+      ...existing,
+      talkTopics: [
+        {
+          id: `topic_${Date.now()}`,
+          title,
+          author,
+          timestamp,
+          body,
+          replies: [],
+        },
+        ...existing.talkTopics,
+      ],
+    };
+
+    const rcEntry: RecentChangeEntry = {
+      id: `rc_talk_${Date.now()}`,
+      articleSlug: slug,
+      articleTitle: existing.title,
+      namespace: 'نقاش',
+      timestamp,
+      author,
+      summary: `/* ${title} */ موضوع نقاش جديد`,
+      minor: false,
+      isNew: false,
+      deltaBytes: estimateBytes(body),
+      sizeBytes: estimateBytes(body),
+    };
 
     setArticles((prev) =>
-      prev.map((art) => {
-        if (art.slug !== slug) return art;
-        artTitle = art.title;
-        return {
-          ...art,
-          talkTopics: [
-            {
-              id: `topic_${Date.now()}`,
-              title,
-              author,
-              timestamp,
-              body,
-              replies: [],
-            },
-            ...art.talkTopics,
-          ],
-        };
-      })
+      prev.map((art) => (art.slug === slug ? updatedArticle : art))
     );
+    setRecentChanges((prev) => [rcEntry, ...prev]);
 
-    setRecentChanges((prev) => [
-      {
-        id: `rc_talk_${Date.now()}`,
-        articleSlug: slug,
-        articleTitle: artTitle,
-        namespace: 'نقاش',
-        timestamp,
-        author,
-        summary: `/* ${title} */ موضوع نقاش جديد`,
-        minor: false,
-        isNew: false,
-        deltaBytes: estimateBytes(body),
-        sizeBytes: estimateBytes(body),
-      },
-      ...prev,
-    ]);
+    if (storageMode === 'mysql') {
+      void apiSaveArticle(updatedArticle, rcEntry);
+    }
   };
 
   const handleReplyTalkTopic = (
@@ -471,26 +570,31 @@ export default function App() {
   ) => {
     const timestamp = formatArabicTimestamp();
     const author = currentUser?.username || 'زائر_غير_مسجل';
+    const existing = articles.find((a) => a.slug === slug);
+    if (!existing) return;
+
+    const updatedArticle: WikiArticle = {
+      ...existing,
+      talkTopics: existing.talkTopics.map((t) =>
+        t.id === topicId
+          ? {
+              ...t,
+              replies: [
+                ...t.replies,
+                { id: `rep_${Date.now()}`, author, timestamp, body },
+              ],
+            }
+          : t
+      ),
+    };
 
     setArticles((prev) =>
-      prev.map((art) => {
-        if (art.slug !== slug) return art;
-        return {
-          ...art,
-          talkTopics: art.talkTopics.map((t) =>
-            t.id === topicId
-              ? {
-                  ...t,
-                  replies: [
-                    ...t.replies,
-                    { id: `rep_${Date.now()}`, author, timestamp, body },
-                  ],
-                }
-              : t
-          ),
-        };
-      })
+      prev.map((art) => (art.slug === slug ? updatedArticle : art))
     );
+
+    if (storageMode === 'mysql') {
+      void apiSaveArticle(updatedArticle);
+    }
   };
 
   const handleCreateArticle = (data: {
@@ -549,23 +653,26 @@ export default function App() {
       talkTopics: [],
     };
 
+    const rcEntry: RecentChangeEntry = {
+      id: `rc_new_${Date.now()}`,
+      articleSlug: slug,
+      articleTitle: data.title,
+      namespace: 'مقالة',
+      timestamp,
+      author,
+      summary: 'إنشاء مقالة جديدة',
+      minor: false,
+      isNew: true,
+      deltaBytes: bytes,
+      sizeBytes: bytes,
+    };
+
     setArticles((prev) => [newArticle, ...prev]);
-    setRecentChanges((prev) => [
-      {
-        id: `rc_new_${Date.now()}`,
-        articleSlug: slug,
-        articleTitle: data.title,
-        namespace: 'مقالة',
-        timestamp,
-        author,
-        summary: 'إنشاء مقالة جديدة',
-        minor: false,
-        isNew: true,
-        deltaBytes: bytes,
-        sizeBytes: bytes,
-      },
-      ...prev,
-    ]);
+    setRecentChanges((prev) => [rcEntry, ...prev]);
+
+    if (storageMode === 'mysql') {
+      void apiSaveArticle(newArticle, rcEntry);
+    }
 
     navigate({ view: 'article', slug });
     return null;
@@ -601,7 +708,12 @@ export default function App() {
         onToggleMainMenu={() => setMainMenuOpen((o) => !o)}
         onToggleAppearanceDrawer={() => setAppearanceDrawerOpen((o) => !o)}
         onLogout={() => {
-          setActiveUsername(null);
+          if (storageMode === 'mysql') {
+            void apiLogout();
+            setRemoteUser(null);
+          } else {
+            setActiveUsername(null);
+          }
           navigate({ view: 'main' });
         }}
       />
@@ -778,6 +890,7 @@ export default function App() {
           {(route.view === 'login' || route.view === 'register') && (
             <AuthPages
               mode={route.view}
+              isRemoteBackend={storageMode === 'mysql'}
               totalArticles={articles.length}
               totalRevisions={totalRevisions}
               onLogin={handleLogin}

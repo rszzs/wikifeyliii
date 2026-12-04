@@ -235,9 +235,9 @@ export const WikiHeader: React.FC<WikiHeaderProps> = ({
 
   return (
     <header className="wiki-no-print sticky top-0 z-40 bg-white dark:bg-[#101418] border-b border-[#eaecf0] dark:border-[#272c33]">
-      <div className="max-w-[1596px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">
+      <div className="max-w-[1596px] mx-auto px-3 sm:px-6 py-2.5 md:py-0 md:h-16 flex flex-wrap md:flex-nowrap items-center justify-between gap-x-3 gap-y-2.5 md:gap-6">
         {/* Zone 1 (Start): Hamburger Menu + Official Wikipedia Wordmark */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="order-1 flex items-center gap-2 sm:gap-3 shrink-0">
           <button
             type="button"
             onClick={onToggleMainMenu}
@@ -265,12 +265,15 @@ export const WikiHeader: React.FC<WikiHeaderProps> = ({
           </button>
         </div>
 
-        {/* Zone 2 (Middle): Official Vector 2022 Instant Search Box */}
+        {/* Zone 2 (Middle on Desktop, Full-Width Second Row on Mobile): Official Vector 2022 Instant Search Box */}
         <div
           ref={searchContainerRef}
-          className="relative flex-1 max-w-[520px] min-w-0"
+          className="order-3 md:order-2 relative w-full md:w-auto md:flex-1 md:max-w-[520px] min-w-0"
         >
-          <form onSubmit={handleSearchSubmit} className="flex items-stretch">
+          <form
+            onSubmit={handleSearchSubmit}
+            className="flex items-stretch w-full shadow-[0_1px_2px_rgba(0,0,0,0.04)] rounded-[2px]"
+          >
             <div className="relative flex-1 min-w-0">
               <Search className="w-4 h-4 text-[#72777d] dark:text-[#a2a9b1] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -285,12 +288,12 @@ export const WikiHeader: React.FC<WikiHeaderProps> = ({
                 onKeyDown={handleKeyDown}
                 placeholder="ابحث في ويكي فيلي"
                 aria-label="ابحث في ويكي فيلي"
-                className="w-[41.6px] h-[22px] text-[12px] leading-[18px] pt-[-7px] pb-[-2px] pr-[-3px] pl-[-6px] mt-[1px] mb-[0px] bg-white dark:bg-[#181e24] text-[#202122] dark:text-[#eaecf0] placeholder:text-[#72777d] dark:placeholder:text-[#8c9299] border border-[#a2a9b1] dark:border-[#54595d] rounded-r-[2px] focus:outline-none focus:border-[#3366cc] focus:ring-1 focus:ring-[#3366cc] transition-colors"
+                className="w-full h-10 md:h-9 pr-9 pl-3 text-sm bg-white dark:bg-[#181e24] text-[#202122] dark:text-[#eaecf0] placeholder:text-[#72777d] dark:placeholder:text-[#8c9299] border border-[#a2a9b1] dark:border-[#54595d] rounded-r-[2px] focus:outline-none focus:border-[#3366cc] focus:ring-1 focus:ring-[#3366cc] transition-colors"
               />
             </div>
             <button
               type="submit"
-              className="h-[23px] w-[41.0375px] px-3.5 sm:px-4 text-sm font-medium bg-[#f8f9fa] dark:bg-[#20272e] text-[#202122] dark:text-[#eaecf0] border border-r-0 border-[#a2a9b1] dark:border-[#54595d] rounded-l-[2px] hover:bg-[#eaecf0] dark:hover:bg-[#2c343d] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-10 md:h-9 px-4 sm:px-5 text-sm font-semibold bg-[#f8f9fa] dark:bg-[#20272e] text-[#202122] dark:text-[#eaecf0] border border-r-0 border-[#a2a9b1] dark:border-[#54595d] rounded-l-[2px] hover:bg-[#eaecf0] dark:hover:bg-[#2c343d] active:bg-[#d8dce0] dark:active:bg-[#323b45] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               بحث
             </button>
@@ -362,7 +365,7 @@ export const WikiHeader: React.FC<WikiHeaderProps> = ({
         </div>
 
         {/* Zone 3 (End): Official Personal Tools (Register / Login OR User Controls) */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="order-2 md:order-3 flex items-center gap-2 sm:gap-3 shrink-0">
           {!currentUser ? (
             <nav
               aria-label="أدوات الحساب"

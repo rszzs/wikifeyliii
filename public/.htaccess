@@ -1,0 +1,46 @@
+# ============================================================
+# ويكي فيلي (Wiki Feyli) — Hostinger Apache / LiteSpeed Rules
+# ============================================================
+
+Options -Indexes
+
+# Block direct public access to sensitive config, SQL, and internal index files
+<FilesMatch "^(config\.php|config\.example\.php|db\.php|database\.sql|seo-index\.json)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Pass Authorization Bearer header cleanly to PHP on Hostinger/LiteSpeed
+  RewriteCond %{HTTP:Authorization} .
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+  # Enforce HTTPS when behind Hostinger SSL
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !https
+  RewriteCond %{HTTP_HOST} !^localhost [NC]
+  RewriteCond %{HTTP_HOST} !^127\.0\.0\.1
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # Dynamic sitemap.xml (includes newly created MySQL articles)
+  RewriteRule ^sitemap\.xml$ render.php?mode=sitemap [L,QSA]
+
+  # Route homepage through render.php for dynamic absolute OpenGraph & favicon tags
+  RewriteRule ^$ render.php [L,QSA]
+
+  # Let real static files (assets, images, favicons, api/wiki.php, robots.txt) pass through directly
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # Route all /wiki/* and SPA paths through render.php for WhatsApp/Telegram/SEO previews
+  RewriteRule ^ render.php [L,QSA]
+</IfModule>

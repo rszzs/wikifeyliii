@@ -14,20 +14,25 @@ const CAPTCHA_WORDS = [
 
 interface AuthPagesProps {
   mode: 'login' | 'register';
+  isRemoteBackend?: boolean;
   totalArticles: number;
   totalRevisions: number;
-  onLogin: (username: string, password: string) => string | null;
+  onLogin: (
+    username: string,
+    password: string
+  ) => Promise<string | null> | string | null;
   onRegister: (
     username: string,
     password: string,
     email?: string
-  ) => string | null;
+  ) => Promise<string | null> | string | null;
   onQuickDemoLogin: () => void;
   onNavigate: (route: WikiRoute) => void;
 }
 
 export const AuthPages: React.FC<AuthPagesProps> = ({
   mode,
+  isRemoteBackend = false,
   totalArticles,
   totalRevisions,
   onLogin,
@@ -43,14 +48,16 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
   const [captchaIdx, setCaptchaIdx] = useState(0);
   const [captchaInput, setCaptchaInput] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const currentCaptcha = useMemo(
     () => CAPTCHA_WORDS[captchaIdx % CAPTCHA_WORDS.length],
     [captchaIdx]
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setError(null);
 
     const trimmedUser = username.trim();
@@ -59,8 +66,8 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
       return;
     }
 
-    if (password.length < 4) {
-      setError('يجب أن تتكون كلمة المرور من 4 أحرف على الأقل.');
+    if (password.length < 6) {
+      setError('يجب أن تتكون كلمة المرور من 6 أحرف على الأقل.');
       return;
     }
 
@@ -75,11 +82,25 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
         setCaptchaInput('');
         return;
       }
-      const err = onRegister(trimmedUser, password, email.trim() || undefined);
-      if (err) setError(err);
+      setSubmitting(true);
+      try {
+        const err = await onRegister(
+          trimmedUser,
+          password,
+          email.trim() || undefined
+        );
+        if (err) setError(err);
+      } finally {
+        setSubmitting(false);
+      }
     } else {
-      const err = onLogin(trimmedUser, password);
-      if (err) setError(err);
+      setSubmitting(true);
+      try {
+        const err = await onLogin(trimmedUser, password);
+        if (err) setError(err);
+      } finally {
+        setSubmitting(false);
+      }
     }
   };
 
@@ -243,9 +264,14 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
 
           <button
             type="submit"
-            className="w-full py-2 px-4 text-sm font-semibold bg-[#3366cc] hover:bg-[#2a4b8d] text-white rounded-[2px] transition-colors cursor-pointer"
+            disabled={submitting}
+            className="w-full py-2 px-4 text-sm font-semibold bg-[#3366cc] hover:bg-[#2a4b8d] disabled:opacity-60 text-white rounded-[2px] transition-colors cursor-pointer"
           >
-            {mode === 'register' ? 'أنشئ حسابك' : 'دخول'}
+            {submitting
+              ? 'جارٍ المعالجة...'
+              : mode === 'register'
+              ? 'أنشئ حسابك'
+              : 'دخول'}
           </button>
 
           <div className="pt-2 border-t border-[#eaecf0] dark:border-[#272c33] space-y-2.5 text-xs text-center">
@@ -275,13 +301,15 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
               </p>
             )}
 
-            <button
-              type="button"
-              onClick={onQuickDemoLogin}
-              className="wiki-link block mx-auto pt-1"
-            >
-              الدخول السريع بحساب محرر تجريبي (محرر_فيلي)
-            </button>
+            {!isRemoteBackend && (
+              <button
+                type="button"
+                onClick={onQuickDemoLogin}
+                className="wiki-link block mx-auto pt-1"
+              >
+                الدخول السريع بحساب محرر تجريبي (محرر_فيلي)
+              </button>
+            )}
           </div>
         </form>
 
