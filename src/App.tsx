@@ -57,8 +57,8 @@ import {
 } from './components/SpecialPages';
 
 const STORAGE_KEYS = {
-  ARTICLES: 'wikifeyli_v11_articles',
-  CHANGES: 'wikifeyli_v11_changes',
+  ARTICLES: 'wikifeyli_v12_articles',
+  CHANGES: 'wikifeyli_v12_changes',
   ACCOUNTS: 'wikifeyli_v11_accounts',
   SESSION: 'wikifeyli_v11_session',
   APPEARANCE: 'wikifeyli_v11_appearance',

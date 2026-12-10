@@ -27,6 +27,11 @@ import { WEB_BATCH5_HERITAGE_ARTS_CULTURE_ARTICLES } from './wikiWebBatch5Herita
 import { WEB_BATCH5_ECONOMY_SOCIETY_LAW_ARTICLES } from './wikiWebBatch5EconomySocietyLaw';
 import { WEB_BATCH5_CIVILIZATION_SPORTS_ARTICLES } from './wikiWebBatch5CivilizationSports';
 import { CUSTOM_FEYLI_INSTITUTIONS_ARTICLES } from './wikiCustomInstitutionsArticles';
+import { WEB_BATCH6_FEYLI_HISTORY_GENOCIDE_ARTICLES } from './wikiWebBatch6FeyliHistoryGenocide';
+import { WEB_BATCH6_FEYLI_TRIBES_PLACES_ARTICLES } from './wikiWebBatch6FeyliTribesPlaces';
+import { WEB_BATCH6_FEYLI_FIGURES_DIASPORA_ARTICLES } from './wikiWebBatch6FeyliFiguresDiaspora';
+import { WEB_BATCH6_FEYLI_DIALECT_LITERATURE_ARTICLES } from './wikiWebBatch6FeyliDialectLiterature';
+import { WEB_BATCH6_FEYLI_HERITAGE_ECONOMY_ARTICLES } from './wikiWebBatch6FeyliHeritageEconomy';
 import { enrichAllArticles } from './wikiArticleEnricher';
 
 export const IMG_ZAGROS =
@@ -1910,6 +1915,11 @@ export const INITIAL_ARTICLES: WikiArticle[] = enrichAllArticles([
   ...WEB_BATCH5_ECONOMY_SOCIETY_LAW_ARTICLES,
   ...WEB_BATCH5_CIVILIZATION_SPORTS_ARTICLES,
   ...CUSTOM_FEYLI_INSTITUTIONS_ARTICLES,
+  ...WEB_BATCH6_FEYLI_HISTORY_GENOCIDE_ARTICLES,
+  ...WEB_BATCH6_FEYLI_TRIBES_PLACES_ARTICLES,
+  ...WEB_BATCH6_FEYLI_FIGURES_DIASPORA_ARTICLES,
+  ...WEB_BATCH6_FEYLI_DIALECT_LITERATURE_ARTICLES,
+  ...WEB_BATCH6_FEYLI_HERITAGE_ECONOMY_ARTICLES,
 ]).map(buildInitialRevisions);
 
 export const INITIAL_RECENT_CHANGES: RecentChangeEntry[] = INITIAL_ARTICLES.slice(

@@ -41,6 +41,9 @@ export default defineConfig(() => {
             if (id.includes('node_modules')) {
               return 'vendor';
             }
+            if (id.includes('wikiWebBatch6')) {
+              return 'wiki-data-batch6';
+            }
             if (id.includes('wikiWebBatch5')) {
               return 'wiki-data-batch5';
             }
