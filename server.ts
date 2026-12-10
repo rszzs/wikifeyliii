@@ -3,11 +3,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+interface SeoSectionSummary {
+  title: string;
+  summary: string;
+}
+
 interface SeoArticleEntry {
   slug: string;
   title: string;
   shortDescription: string;
   lead: string;
+  leadFull?: string;
+  sections?: SeoSectionSummary[];
+  seeAlso?: string[];
+  referencesCount?: number;
+  lastModified?: string;
   ogImage: string;
   imageAlt: string;
   portals: string[];
@@ -21,12 +31,14 @@ interface SeoPortalEntry {
   subtitle: string;
   description: string;
   ogImage: string;
+  categories?: string[];
 }
 
 interface SeoCategoryEntry {
   name: string;
   description: string;
   portalName: string;
+  subcategories?: string[];
 }
 
 interface SeoSiteInfo {
@@ -57,9 +69,6 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const isProduction = process.env.NODE_ENV === 'production';
 const PORT = Number(process.env.PORT) || 3000;
-
-const DEFAULT_FALLBACK_ORIGIN =
-  'https://ais-pre-j5cxxkdr7urc25toj4maz2-162091148548.europe-west2.run.app';
 
 const seoIndexPath = path.resolve(__dirname, 'server-seo-index.json');
 const seoIndex: SeoIndexData = JSON.parse(
@@ -97,6 +106,10 @@ function clamp(text: string, max = 160): string {
   return `${clean.slice(0, max - 1).trimEnd()}…`;
 }
 
+function wikiHref(segment: string): string {
+  return `/wiki/${encodeURIComponent(segment)}`;
+}
+
 function resolveOrigin(req: express.Request): string {
   if (process.env.APP_URL) {
     return process.env.APP_URL.replace(/\/+$/, '');
@@ -104,7 +117,7 @@ function resolveOrigin(req: express.Request): string {
   const forwardedHost = (req.get('x-forwarded-host') || req.get('host') || '')
     .split(',')[0]
     .trim();
-  if (!forwardedHost) return DEFAULT_FALLBACK_ORIGIN;
+  if (!forwardedHost) return 'http://localhost:3000';
 
   const isLocal =
     forwardedHost.startsWith('localhost') ||
@@ -117,6 +130,7 @@ function resolveOrigin(req: express.Request): string {
 }
 
 interface PageMeta {
+  statusCode: number;
   title: string;
   description: string;
   keywords: string[];
@@ -125,11 +139,200 @@ interface PageMeta {
   ogImage: string;
   ogImageAlt: string;
   robots: string;
+  xRobotsTag?: string;
   jsonLd: Record<string, unknown>;
+  ssrBodyHtml: string;
 }
 
-function resolvePageMeta(pathname: string, queryQ: string, origin: string): PageMeta {
+function buildSiteFooterHtml(): string {
+  const fullName = seoIndex.siteInfo?.fullName || seoIndex.defaultTitle;
+  const desc = seoIndex.siteInfo?.description || seoIndex.defaultDescription;
+  const editorial = seoIndex.siteInfo?.editorialTeam || 'هيئة تحرير ويكي فيلي';
+  return `
+    <footer style="margin-top:2rem;padding-top:1rem;border-top:1px solid #c8ccd1;font-size:0.875rem;color:#54595d">
+      <p><strong><a href="/">${escapeHtml(fullName)}</a></strong> — ${escapeHtml(desc)}</p>
+      <p>${escapeHtml(editorial)} · <a href="${wikiHref('بوابة:تصفح')}">البوابات</a> · <a href="${wikiHref('خاص:التصنيفات')}">التصنيفات</a> · <a href="${wikiHref('خاص:أحدث_التغييرات')}">أحدث التغييرات</a> · <a href="${wikiHref('مساعدة:محتويات')}">مساعدة</a></p>
+    </footer>`;
+}
+
+function buildHomepageSsrHtml(): string {
+  const fullName = seoIndex.siteInfo?.fullName || seoIndex.defaultTitle;
+  const desc = seoIndex.siteInfo?.description || seoIndex.defaultDescription;
+  const portalsHtml = seoIndex.portals
+    .map(
+      (p) =>
+        `<li><a href="${wikiHref(`بوابة:${p.name}`)}">بوابة:${escapeHtml(p.name)}</a> — ${escapeHtml(p.subtitle)}</li>`
+    )
+    .join('');
+  const categoriesHtml = seoIndex.categories
+    .map(
+      (c) =>
+        `<a href="${wikiHref(`تصنيف:${c.name}`)}">${escapeHtml(c.name)}</a>`
+    )
+    .join(' · ');
+  const featuredList = seoIndex.articles.slice(0, 60);
+  const recentList = seoIndex.articles.slice(-40).reverse();
+  const seen = new Set<string>();
+  const combined = [...featuredList, ...recentList].filter((a) => {
+    if (seen.has(a.slug)) return false;
+    seen.add(a.slug);
+    return true;
+  });
+  const articlesHtml = combined
+    .map(
+      (a) =>
+        `<li><a href="${wikiHref(a.slug)}">${escapeHtml(a.title)}</a> — ${escapeHtml(a.shortDescription)}</li>`
+    )
+    .join('');
+
+  return `<main dir="rtl" lang="ar" style="max-width:960px;margin:0 auto;padding:1.5rem;font-family:sans-serif;line-height:1.7">
+    <header>
+      <h1>${escapeHtml(fullName)}</h1>
+      <p>${escapeHtml(desc)} (${seoIndex.articles.length} مقالة موسوعية موثقة).</p>
+    </header>
+    <section>
+      <h2>بوابات ويكي فيلي الرسمية</h2>
+      <ul>${portalsHtml}</ul>
+    </section>
+    <section>
+      <h2>التصنيفات الرئيسية والفرعية</h2>
+      <nav aria-label="تصنيفات الموسوعة">${categoriesHtml}</nav>
+    </section>
+    <section>
+      <h2>مقالات مختارة ومحدثة في الموسوعة</h2>
+      <ul>${articlesHtml}</ul>
+    </section>
+    ${buildSiteFooterHtml()}
+  </main>`;
+}
+
+function buildArticleSsrHtml(art: SeoArticleEntry): string {
+  const leads = (art.leadFull || art.lead || art.shortDescription)
+    .split('\n')
+    .filter(Boolean)
+    .map((p) => `<p>${escapeHtml(p)}</p>`)
+    .join('');
+
+  const sectionsHtml = (art.sections || [])
+    .map(
+      (sec) =>
+        `<section><h2>${escapeHtml(sec.title)}</h2>${sec.summary ? `<p>${escapeHtml(sec.summary)}</p>` : ''}</section>`
+    )
+    .join('');
+
+  const seeAlsoHtml = (art.seeAlso || [])
+    .map((t) => {
+      const slug = t.trim().replace(/\s+/g, '_');
+      return `<li><a href="${wikiHref(slug)}">${escapeHtml(t)}</a></li>`;
+    })
+    .join('');
+
+  const categoriesHtml = art.categories
+    .map(
+      (c) => `<a href="${wikiHref(`تصنيف:${c}`)}">${escapeHtml(c)}</a>`
+    )
+    .join(' | ');
+
+  const portalsHtml = art.portals
+    .map(
+      (p) => `<a href="${wikiHref(`بوابة:${p}`)}">بوابة:${escapeHtml(p)}</a>`
+    )
+    .join(' · ');
+
+  const keywordsHtml = (art.keywords || [])
+    .map(
+      (k) =>
+        `<a href="${wikiHref('خاص:بحث')}?q=${encodeURIComponent(k)}">${escapeHtml(k)}</a>`
+    )
+    .join(' · ');
+
+  return `<main dir="rtl" lang="ar" style="max-width:960px;margin:0 auto;padding:1.5rem;font-family:sans-serif;line-height:1.7">
+    <nav aria-label="مسار التنقل"><a href="/">الصفحة الرئيسية</a>${
+      art.portals[0]
+        ? ` / <a href="${wikiHref(`بوابة:${art.portals[0]}`)}">بوابة:${escapeHtml(art.portals[0])}</a>`
+        : ''
+    } / <span>${escapeHtml(art.title)}</span></nav>
+    <article>
+      <header>
+        <h1>${escapeHtml(art.title)}</h1>
+        <p>${escapeHtml(art.shortDescription)}</p>
+      </header>
+      ${leads}
+      ${sectionsHtml}
+      ${seeAlsoHtml ? `<section><h2>انظر أيضاً</h2><ul>${seeAlsoHtml}</ul></section>` : ''}
+      ${portalsHtml ? `<p><strong>بوابات:</strong> ${portalsHtml}</p>` : ''}
+      ${categoriesHtml ? `<p><strong>تصنيفات:</strong> ${categoriesHtml}</p>` : ''}
+      ${keywordsHtml ? `<p><strong>كلمات مفتاحية للبحث:</strong> ${keywordsHtml}</p>` : ''}
+    </article>
+    ${buildSiteFooterHtml()}
+  </main>`;
+}
+
+function buildPortalSsrHtml(portal: SeoPortalEntry): string {
+  const portalCats = portal.categories || [];
+  const matching = seoIndex.articles.filter(
+    (a) =>
+      a.portals.includes(portal.name) ||
+      a.categories.some((c) => portalCats.includes(c))
+  );
+  const linksHtml = matching
+    .map(
+      (a) =>
+        `<li><a href="${wikiHref(a.slug)}">${escapeHtml(a.title)}</a> — ${escapeHtml(a.shortDescription)}</li>`
+    )
+    .join('');
+  const catsHtml = portalCats
+    .map((c) => `<a href="${wikiHref(`تصنيف:${c}`)}">تصنيف:${escapeHtml(c)}</a>`)
+    .join(' · ');
+
+  return `<main dir="rtl" lang="ar" style="max-width:960px;margin:0 auto;padding:1.5rem;font-family:sans-serif;line-height:1.7">
+    <nav><a href="/">الصفحة الرئيسية</a> / <a href="${wikiHref('بوابة:تصفح')}">البوابات</a> / <span>بوابة:${escapeHtml(portal.name)}</span></nav>
+    <h1>بوابة:${escapeHtml(portal.name)}</h1>
+    <p>${escapeHtml(portal.subtitle)}</p>
+    <p>${escapeHtml(portal.description)}</p>
+    ${catsHtml ? `<p><strong>تصنيفات البوابة:</strong> ${catsHtml}</p>` : ''}
+    <section><h2>مقالات البوابة (${matching.length})</h2><ul>${linksHtml}</ul></section>
+    ${buildSiteFooterHtml()}
+  </main>`;
+}
+
+function buildCategorySsrHtml(cat: SeoCategoryEntry): string {
+  const matching = seoIndex.articles.filter((a) =>
+    a.categories.includes(cat.name)
+  );
+  const linksHtml = matching
+    .map((a) => `<li><a href="${wikiHref(a.slug)}">${escapeHtml(a.title)}</a></li>`)
+    .join('');
+  const subHtml = (cat.subcategories || [])
+    .map((s) => `<a href="${wikiHref(`تصنيف:${s}`)}">${escapeHtml(s)}</a>`)
+    .join(' · ');
+
+  return `<main dir="rtl" lang="ar" style="max-width:960px;margin:0 auto;padding:1.5rem;font-family:sans-serif;line-height:1.7">
+    <nav><a href="/">الصفحة الرئيسية</a> / <a href="${wikiHref('خاص:التصنيفات')}">التصنيفات</a> / <span>تصنيف:${escapeHtml(cat.name)}</span></nav>
+    <h1>تصنيف:${escapeHtml(cat.name)}</h1>
+    <p>${escapeHtml(cat.description)}</p>
+    ${subHtml ? `<p><strong>تصنيفات فرعية:</strong> ${subHtml}</p>` : ''}
+    <section><h2>صفحات التصنيف (${matching.length})</h2><ul>${linksHtml}</ul></section>
+    ${buildSiteFooterHtml()}
+  </main>`;
+}
+
+function buildNotFoundSsrHtml(missingLabel: string): string {
+  return `<main dir="rtl" lang="ar" style="max-width:960px;margin:0 auto;padding:1.5rem;font-family:sans-serif;line-height:1.7">
+    <h1>الصفحة غير موجودة: ${escapeHtml(missingLabel)}</h1>
+    <p>لا توجد صفحة مطابقة لهذا العنوان في موسوعة ويكي فيلي حالياً. يمكنك العودة إلى <a href="/">الصفحة الرئيسية</a> أو تصفح <a href="${wikiHref('بوابة:تصفح')}">بوابات الموسوعة</a> و<a href="${wikiHref('خاص:التصنيفات')}">شجرة التصنيفات</a>.</p>
+    ${buildSiteFooterHtml()}
+  </main>`;
+}
+
+function resolvePageMeta(
+  pathname: string,
+  searchParams: URLSearchParams,
+  origin: string
+): PageMeta {
   const cleanPath = pathname.replace(/\/+$/, '') || '/';
+  const queryQ = searchParams.get('q') || '';
+  const tabParam = (searchParams.get('tab') || '').trim();
   const canonicalUrl = `${origin}${cleanPath === '/' ? '/' : cleanPath}`;
   const defaultImg = `${origin}${seoIndex.defaultImage}`;
   const faviconLogo = `${origin}/favicon-192x192.png`;
@@ -148,13 +351,18 @@ function resolvePageMeta(pathname: string, queryQ: string, origin: string): Page
     'اللهجة الفيلية',
   ];
 
+  let statusCode = 200;
   let title = seoIndex.defaultTitle;
   let description = seoIndex.defaultDescription;
   let keywords: string[] = [...defaultKeywords];
   let ogType: 'website' | 'article' = 'website';
   let ogImage = defaultImg;
   let ogImageAlt = 'سلسلة جبال زاغروس وموطن الكرد الفيليين — موسوعة ويكي فيلي';
-  let robots = 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+  let robots =
+    'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+  let xRobotsTag: string | undefined;
+  let ssrBodyHtml = buildHomepageSsrHtml();
+
   let jsonLd: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -193,51 +401,79 @@ function resolvePageMeta(pathname: string, queryQ: string, origin: string): Page
       // keep raw
     }
 
-    if (rawSegment === 'بوابة:تصفح') {
+    if (rawSegment === 'الصفحة_الرئيسية' || rawSegment === 'الصفحة الرئيسية') {
+      // homepage
+    } else if (rawSegment === 'بوابة:تصفح') {
       title = `بوابات ويكي فيلي الرسمية – ${seoIndex.siteName}`;
       description = clamp(
         `تصفح أبواب وبوابات موسوعة ويكي فيلي التسعة المخصصة لتاريخ وعشائر ومدن ولغة وأعلام وتراث الكرد الفيليين (${seoIndex.articles.length} مقالة).`
       );
+      ssrBodyHtml = `<main dir="rtl" lang="ar" style="max-width:960px;margin:0 auto;padding:1.5rem"><h1>${escapeHtml(title)}</h1><ul>${seoIndex.portals
+        .map(
+          (p) =>
+            `<li><a href="${wikiHref(`بوابة:${p.name}`)}">بوابة:${escapeHtml(p.name)}</a> — ${escapeHtml(p.subtitle)}</li>`
+        )
+        .join('')}</ul>${buildSiteFooterHtml()}</main>`;
     } else if (rawSegment.startsWith('بوابة:')) {
       const portalName = rawSegment.slice('بوابة:'.length).trim();
       const portal = portalByName.get(portalName);
-      title = `بوابة:${portalName} – ${seoIndex.siteName}`;
-      description = clamp(
-        portal?.description ||
-          `استكشف مقالات وتصنيفات بوابة ${portalName} في موسوعة ويكي فيلي الحرة للكرد الفيليين.`
-      );
-      if (portal?.ogImage) {
-        ogImage = `${origin}${portal.ogImage}`;
-        ogImageAlt = `بوابة:${portalName} — ${seoIndex.siteName}`;
+      if (portal) {
+        title = `بوابة:${portalName} – ${seoIndex.siteName}`;
+        description = clamp(portal.description);
+        if (portal.ogImage) {
+          ogImage = `${origin}${portal.ogImage}`;
+          ogImageAlt = `بوابة:${portalName} — ${seoIndex.siteName}`;
+        }
+        ssrBodyHtml = buildPortalSsrHtml(portal);
+        jsonLd = {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: `بوابة:${portalName}`,
+          description,
+          url: canonicalUrl,
+          inLanguage: 'ar',
+        };
+      } else {
+        statusCode = 404;
+        title = `بوابة:${portalName} – غير موجودة – ${seoIndex.siteName}`;
+        description = `البوابة «${portalName}» غير موجودة في موسوعة ويكي فيلي.`;
+        robots = 'noindex, follow';
+        xRobotsTag = 'noindex, follow';
+        ssrBodyHtml = buildNotFoundSsrHtml(`بوابة:${portalName}`);
       }
-      jsonLd = {
-        '@context': 'https://schema.org',
-        '@type': 'CollectionPage',
-        name: `بوابة:${portalName}`,
-        description,
-        url: canonicalUrl,
-        inLanguage: 'ar',
-      };
     } else if (rawSegment.startsWith('تصنيف:')) {
       const catName = rawSegment.slice('تصنيف:'.length).trim();
       const cat = categoryByName.get(catName);
-      title = `تصنيف:${catName} – ${seoIndex.siteName}`;
-      description = clamp(
-        cat?.description ||
-          `قائمة المقالات والتصنيفات الفرعية ضمن تصنيف:${catName} في موسوعة ويكي فيلي الحرة.`
-      );
-      jsonLd = {
-        '@context': 'https://schema.org',
-        '@type': 'CollectionPage',
-        name: `تصنيف:${catName}`,
-        description,
-        url: canonicalUrl,
-        inLanguage: 'ar',
-      };
+      if (cat) {
+        title = `تصنيف:${catName} – ${seoIndex.siteName}`;
+        description = clamp(cat.description);
+        ssrBodyHtml = buildCategorySsrHtml(cat);
+        jsonLd = {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: `تصنيف:${catName}`,
+          description,
+          url: canonicalUrl,
+          inLanguage: 'ar',
+        };
+      } else {
+        statusCode = 404;
+        title = `تصنيف:${catName} – غير موجود – ${seoIndex.siteName}`;
+        description = `التصنيف «${catName}» غير موجود في موسوعة ويكي فيلي.`;
+        robots = 'noindex, follow';
+        xRobotsTag = 'noindex, follow';
+        ssrBodyHtml = buildNotFoundSsrHtml(`تصنيف:${catName}`);
+      }
     } else if (rawSegment === 'خاص:التصنيفات') {
       title = `شجرة التصنيفات الكاملة – ${seoIndex.siteName}`;
       description =
         'دليل التصنيفات الكاملة في موسوعة ويكي فيلي الحرة للكرد الفيليين للوصول المنظم إلى جميع المقالات الموثقة.';
+      ssrBodyHtml = `<main dir="rtl" lang="ar" style="max-width:960px;margin:0 auto;padding:1.5rem"><h1>${escapeHtml(title)}</h1><ul>${seoIndex.categories
+        .map(
+          (c) =>
+            `<li><a href="${wikiHref(`تصنيف:${c.name}`)}">تصنيف:${escapeHtml(c.name)}</a> — ${escapeHtml(c.description)}</li>`
+        )
+        .join('')}</ul>${buildSiteFooterHtml()}</main>`;
     } else if (rawSegment === 'خاص:بحث') {
       title = queryQ
         ? `بحث: ${queryQ} – ${seoIndex.siteName}`
@@ -246,6 +482,7 @@ function resolvePageMeta(pathname: string, queryQ: string, origin: string): Page
         `نتائج البحث الموسوعي في ويكي فيلي حول «${queryQ || 'الكرد الفيليون'}» عبر ${seoIndex.articles.length} مقالة موثقة.`
       );
       robots = 'noindex, follow';
+      xRobotsTag = 'noindex, follow';
     } else if (rawSegment === 'خاص:أحدث_التغييرات') {
       title = `أحدث التغييرات – ${seoIndex.siteName}`;
       description =
@@ -254,10 +491,14 @@ function resolvePageMeta(pathname: string, queryQ: string, origin: string): Page
       rawSegment === 'خاص:دخول' ||
       rawSegment === 'خاص:إنشاء_حساب' ||
       rawSegment === 'خاص:تفضيلات' ||
-      rawSegment === 'خاص:قائمة_المراقبة'
+      rawSegment === 'خاص:قائمة_المراقبة' ||
+      rawSegment === 'خاص:إنشاء_مقالة' ||
+      rawSegment === 'خاص:مساهمات' ||
+      rawSegment.startsWith('خاص:مساهمات/')
     ) {
       title = `${rawSegment.replace('خاص:', '').replace(/_/g, ' ')} – ${seoIndex.siteName}`;
       robots = 'noindex, nofollow';
+      xRobotsTag = 'noindex, nofollow';
     } else if (rawSegment === 'مساعدة:محتويات') {
       title = `مساعدة: محتويات وإرشادات التحرير – ${seoIndex.siteName}`;
       description =
@@ -275,6 +516,12 @@ function resolvePageMeta(pathname: string, queryQ: string, origin: string): Page
           art.keywords && art.keywords.length > 0
             ? art.keywords
             : [art.title, ...art.categories, 'الكرد الفيليون', seoIndex.siteName];
+        ssrBodyHtml = buildArticleSsrHtml(art);
+
+        if (tabParam && tabParam !== 'read') {
+          robots = 'noindex, follow';
+          xRobotsTag = 'noindex, follow';
+        }
 
         const breadcrumbs: Record<string, unknown>[] = [
           {
@@ -356,11 +603,27 @@ function resolvePageMeta(pathname: string, queryQ: string, origin: string): Page
             },
           ],
         };
+      } else {
+        const missingTitle = rawSegment.replace(/_/g, ' ');
+        statusCode = 404;
+        title = `${missingTitle} – صفحة غير موجودة – ${seoIndex.siteName}`;
+        description = `لا توجد مقالة بعنوان «${missingTitle}» في ويكي فيلي حالياً.`;
+        robots = 'noindex, follow';
+        xRobotsTag = 'noindex, follow';
+        ssrBodyHtml = buildNotFoundSsrHtml(missingTitle);
       }
     }
+  } else if (cleanPath !== '/' && cleanPath !== '/index.html') {
+    statusCode = 404;
+    title = `صفحة غير موجودة – ${seoIndex.siteName}`;
+    description = 'الصفحة المطلوبة غير موجودة في موسوعة ويكي فيلي.';
+    robots = 'noindex, follow';
+    xRobotsTag = 'noindex, follow';
+    ssrBodyHtml = buildNotFoundSsrHtml(cleanPath);
   }
 
   return {
+    statusCode,
     title,
     description,
     keywords,
@@ -369,7 +632,9 @@ function resolvePageMeta(pathname: string, queryQ: string, origin: string): Page
     ogImage,
     ogImageAlt,
     robots,
+    xRobotsTag,
     jsonLd,
+    ssrBodyHtml,
   };
 }
 
@@ -448,10 +713,17 @@ function injectSeoIntoHtml(html: string, meta: PageMeta, origin: string): string
   const block = buildSeoHeadHtml(meta, origin);
   const markerRegex =
     /<!-- WIKI_SEO_HEAD_START -->[\s\S]*?<!-- WIKI_SEO_HEAD_END -->/;
-  if (markerRegex.test(html)) {
-    return html.replace(markerRegex, block);
+  let updated = markerRegex.test(html)
+    ? html.replace(markerRegex, block)
+    : html.replace('</head>', `${block}\n  </head>`);
+
+  if (meta.ssrBodyHtml && updated.includes('<div id="root"></div>')) {
+    updated = updated.replace(
+      '<div id="root"></div>',
+      `<div id="root">${meta.ssrBodyHtml}</div>`
+    );
   }
-  return html.replace('</head>', `${block}\n  </head>`);
+  return updated;
 }
 
 function buildSitemapXml(origin: string): string {
@@ -539,6 +811,7 @@ async function startServer(): Promise<void> {
   app.get('/robots.txt', (req, res) => {
     const origin = resolveOrigin(req);
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
     res.send(
       [
         'User-agent: *',
@@ -547,6 +820,10 @@ async function startServer(): Promise<void> {
         'Disallow: /wiki/%D8%AE%D8%A7%D8%B5%3A%D8%A5%D9%86%D8%B4%D8%A7%D8%A1_%D8%AD%D8%B3%D8%A7%D8%A8',
         'Disallow: /wiki/%D8%AE%D8%A7%D8%B5%3A%D8%AA%D9%81%D8%B6%D9%8A%D9%84%D8%A7%D8%AA',
         'Disallow: /wiki/%D8%AE%D8%A7%D8%B5%3A%D9%82%D8%A7%D8%A6%D9%85%D8%A9_%D8%A7%D9%84%D9%85%D8%B1%D8%A7%D9%82%D8%A8%D8%A9',
+        'Disallow: /wiki/%D8%AE%D8%A7%D8%B5%3A%D8%A5%D9%86%D8%B4%D8%A7%D8%A1_%D9%85%D9%82%D8%A7%D9%84%D8%A9',
+        'Disallow: /*?tab=edit',
+        'Disallow: /*?tab=source',
+        'Disallow: /*?tab=history',
         '',
         `Sitemap: ${origin}/sitemap.xml`,
         '',
@@ -570,8 +847,11 @@ async function startServer(): Promise<void> {
         const url = req.originalUrl;
         const parsedUrl = new URL(url, 'http://localhost');
         const origin = resolveOrigin(req);
-        const queryQ = parsedUrl.searchParams.get('q') || '';
-        const meta = resolvePageMeta(parsedUrl.pathname, queryQ, origin);
+        const meta = resolvePageMeta(
+          parsedUrl.pathname,
+          parsedUrl.searchParams,
+          origin
+        );
 
         const rawHtml = fs.readFileSync(
           path.resolve(__dirname, 'index.html'),
@@ -580,7 +860,13 @@ async function startServer(): Promise<void> {
         const seoHtml = injectSeoIntoHtml(rawHtml, meta, origin);
         const transformed = await vite.transformIndexHtml(url, seoHtml);
 
-        res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(transformed);
+        const headers: Record<string, string> = {
+          'Content-Type': 'text/html; charset=utf-8',
+        };
+        if (meta.xRobotsTag) {
+          headers['X-Robots-Tag'] = meta.xRobotsTag;
+        }
+        res.status(meta.statusCode).set(headers).end(transformed);
       } catch (err) {
         vite.ssrFixStacktrace(err as Error);
         next(err);
@@ -597,23 +883,28 @@ async function startServer(): Promise<void> {
     app.use(
       express.static(distDir, {
         index: false,
-        maxAge: '1h',
+        maxAge: '7d',
       })
     );
 
     app.get('*', (req, res) => {
       const parsedUrl = new URL(req.originalUrl, 'http://localhost');
       const origin = resolveOrigin(req);
-      const queryQ = parsedUrl.searchParams.get('q') || '';
-      const meta = resolvePageMeta(parsedUrl.pathname, queryQ, origin);
+      const meta = resolvePageMeta(
+        parsedUrl.pathname,
+        parsedUrl.searchParams,
+        origin
+      );
       const finalHtml = injectSeoIntoHtml(distHtmlTemplate, meta, origin);
-      res
-        .status(200)
-        .set({
-          'Content-Type': 'text/html; charset=utf-8',
-          'Cache-Control': 'public, max-age=300',
-        })
-        .end(finalHtml);
+      const headers: Record<string, string> = {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control':
+          meta.statusCode === 200 ? 'public, max-age=300' : 'no-cache',
+      };
+      if (meta.xRobotsTag) {
+        headers['X-Robots-Tag'] = meta.xRobotsTag;
+      }
+      res.status(meta.statusCode).set(headers).end(finalHtml);
     });
   }
 

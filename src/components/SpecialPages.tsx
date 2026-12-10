@@ -63,38 +63,46 @@ export const CategoryPageView: React.FC<CategoryPageProps> = ({
           {catObj?.parentCategory && (
             <span>
               التصنيف الأب:{' '}
-              <button
-                type="button"
-                onClick={() =>
-                  onNavigate({ view: 'category', name: catObj.parentCategory! })
+              <a
+                href={routeToUrl({ view: 'category', name: catObj.parentCategory })}
+                onClick={(e) =>
+                  handleSpaLinkClick(e, () =>
+                    onNavigate({ view: 'category', name: catObj.parentCategory! })
+                  )
                 }
                 className="wiki-link font-medium"
               >
                 {catObj.parentCategory}
-              </button>
+              </a>
             </span>
           )}
           {catObj?.portalName && (
             <span>
               البوابة الرئيسية:{' '}
-              <button
-                type="button"
-                onClick={() =>
-                  onNavigate({ view: 'portal', name: catObj.portalName! })
+              <a
+                href={routeToUrl({ view: 'portal', name: catObj.portalName })}
+                onClick={(e) =>
+                  handleSpaLinkClick(e, () =>
+                    onNavigate({ view: 'portal', name: catObj.portalName! })
+                  )
                 }
                 className="wiki-link font-medium"
               >
                 بوابة:{catObj.portalName}
-              </button>
+              </a>
             </span>
           )}
-          <button
-            type="button"
-            onClick={() => onNavigate({ view: 'categories_index' })}
+          <a
+            href={routeToUrl({ view: 'categories_index' })}
+            onClick={(e) =>
+              handleSpaLinkClick(e, () =>
+                onNavigate({ view: 'categories_index' })
+              )
+            }
             className="wiki-link"
           >
             عرض جميع التصنيفات
-          </button>
+          </a>
         </div>
       </div>
 
@@ -114,13 +122,17 @@ export const CategoryPageView: React.FC<CategoryPageProps> = ({
               ).length;
               return (
                 <li key={sub}>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate({ view: 'category', name: sub })}
+                  <a
+                    href={routeToUrl({ view: 'category', name: sub })}
+                    onClick={(e) =>
+                      handleSpaLinkClick(e, () =>
+                        onNavigate({ view: 'category', name: sub })
+                      )
+                    }
                     className="wiki-link font-medium"
                   >
                     {sub}
-                  </button>{' '}
+                  </a>{' '}
                   <span className="text-xs text-[#54595d] dark:text-[#a2a9b1] tabular-nums">
                     ({count} صفحة)
                   </span>
@@ -214,15 +226,17 @@ export const CategoriesIndexView: React.FC<{
               className="p-4 bg-[#f8f9fa] dark:bg-[#181e24] border border-[#c8ccd1] dark:border-[#3a3d42] rounded-[2px] space-y-2.5"
             >
               <div className="flex items-baseline justify-between gap-2 pb-1.5 border-b border-[#eaecf0] dark:border-[#272c33]">
-                <button
-                  type="button"
-                  onClick={() =>
-                    onNavigate({ view: 'category', name: cat.name })
+                <a
+                  href={routeToUrl({ view: 'category', name: cat.name })}
+                  onClick={(e) =>
+                    handleSpaLinkClick(e, () =>
+                      onNavigate({ view: 'category', name: cat.name })
+                    )
                   }
                   className="wiki-link font-wiki-serif text-lg font-bold"
                 >
                   {cat.name}
-                </button>
+                </a>
                 <span className="text-xs text-[#54595d] dark:text-[#a2a9b1] tabular-nums">
                   {directCount} مقالات مباشرة
                 </span>
@@ -237,15 +251,17 @@ export const CategoriesIndexView: React.FC<{
                   </span>
                   {cat.subcategories.map((sub, i) => (
                     <React.Fragment key={sub}>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onNavigate({ view: 'category', name: sub })
+                      <a
+                        href={routeToUrl({ view: 'category', name: sub })}
+                        onClick={(e) =>
+                          handleSpaLinkClick(e, () =>
+                            onNavigate({ view: 'category', name: sub })
+                          )
                         }
                         className="wiki-link"
                       >
                         {sub}
-                      </button>
+                      </a>
                       {i < cat.subcategories.length - 1 && (
                         <span aria-hidden="true">·</span>
                       )}
@@ -296,13 +312,15 @@ export const PortalPageView: React.FC<{
             {portal.subtitle}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => onNavigate({ view: 'portals_index' })}
+        <a
+          href={routeToUrl({ view: 'portals_index' })}
+          onClick={(e) =>
+            handleSpaLinkClick(e, () => onNavigate({ view: 'portals_index' }))
+          }
           className="wiki-link text-xs"
         >
           جميع البوابات الرسمية
-        </button>
+        </a>
       </header>
 
       <div className="p-4 bg-[#f8f9fa] dark:bg-[#181e24] border border-[#c8ccd1] dark:border-[#3a3d42] rounded-[2px] text-sm leading-relaxed">
@@ -339,15 +357,17 @@ export const PortalPageView: React.FC<{
                 onCreateRedLink={onCreateRedLink}
               />
             </p>
-            <button
-              type="button"
-              onClick={() =>
-                onNavigate({ view: 'article', slug: featured.slug })
+            <a
+              href={routeToUrl({ view: 'article', slug: featured.slug })}
+              onClick={(e) =>
+                handleSpaLinkClick(e, () =>
+                  onNavigate({ view: 'article', slug: featured.slug })
+                )
               }
-              className="wiki-link text-xs font-semibold"
+              className="wiki-link text-xs font-semibold inline-block"
             >
               قراءة المقالة كاملة ←
-            </button>
+            </a>
           </div>
         </section>
 
@@ -513,25 +533,31 @@ export const PortalsIndexView: React.FC<{
             <div className="pt-2 border-t border-[#eaecf0] dark:border-[#272c33] flex flex-wrap items-center justify-between gap-2 text-[11px]">
               <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[#54595d] dark:text-[#a2a9b1]">
                 {portal.categories.map((cat) => (
-                  <button
+                  <a
                     key={cat}
-                    type="button"
-                    onClick={() => onNavigate({ view: 'category', name: cat })}
+                    href={routeToUrl({ view: 'category', name: cat })}
+                    onClick={(e) =>
+                      handleSpaLinkClick(e, () =>
+                        onNavigate({ view: 'category', name: cat })
+                      )
+                    }
                     className="wiki-link"
                   >
                     تصنيف:{cat}
-                  </button>
+                  </a>
                 ))}
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  onNavigate({ view: 'portal', name: portal.name })
+              <a
+                href={routeToUrl({ view: 'portal', name: portal.name })}
+                onClick={(e) =>
+                  handleSpaLinkClick(e, () =>
+                    onNavigate({ view: 'portal', name: portal.name })
+                  )
                 }
                 className="wiki-link font-semibold shrink-0"
               >
                 دخول البوابة ←
-              </button>
+              </a>
             </div>
           </section>
         );
@@ -721,6 +747,7 @@ export const SearchPageView: React.FC<{
             <p className="text-sm text-[#202122] dark:text-[#eaecf0] line-clamp-2">
               {art.shortDescription} —{' '}
               {art.leadParagraphs[0]
+                .replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, '$2')
                 .replace(/'''|''|\[\[|\]\]|\[\d+\]/g, '')
                 .slice(0, 180)}
               ...

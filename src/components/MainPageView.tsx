@@ -55,39 +55,55 @@ export const MainPageView: React.FC<MainPageViewProps> = ({
           <span className="pb-2 font-semibold text-[#202122] dark:text-[#eaecf0] border-b-2 border-[#202122] dark:border-[#eaecf0] -mb-[1px] whitespace-nowrap">
             الصفحة الرئيسية
           </span>
-          <button
-            type="button"
-            onClick={() =>
-              onNavigate({
-                view: 'article',
-                slug: 'ويكي_فيلي',
-                tab: 'talk',
-              })
+          <a
+            href={routeToUrl({
+              view: 'article',
+              slug: 'ويكي_فيلي',
+              tab: 'talk',
+            })}
+            rel="nofollow"
+            onClick={(e) =>
+              handleSpaLinkClick(e, () =>
+                onNavigate({
+                  view: 'article',
+                  slug: 'ويكي_فيلي',
+                  tab: 'talk',
+                })
+              )
             }
             className="pb-2 wiki-link whitespace-nowrap"
           >
             نقاش
-          </button>
+          </a>
         </div>
 
         <div className="flex items-center gap-4">
           <span className="pb-2 font-semibold text-[#202122] dark:text-[#eaecf0] border-b-2 border-[#202122] dark:border-[#eaecf0] -mb-[1px] whitespace-nowrap">
             اقرأ
           </span>
-          <button
-            type="button"
-            onClick={() => onNavigate({ view: 'create_article' })}
+          <a
+            href={routeToUrl({ view: 'create_article' })}
+            rel="nofollow"
+            onClick={(e) =>
+              handleSpaLinkClick(e, () =>
+                onNavigate({ view: 'create_article' })
+              )
+            }
             className="pb-2 wiki-link whitespace-nowrap hidden sm:inline"
           >
             إنشاء مقالة
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate({ view: 'recent_changes' })}
+          </a>
+          <a
+            href={routeToUrl({ view: 'recent_changes' })}
+            onClick={(e) =>
+              handleSpaLinkClick(e, () =>
+                onNavigate({ view: 'recent_changes' })
+              )
+            }
             className="pb-2 wiki-link whitespace-nowrap"
           >
             أحدث التغييرات
-          </button>
+          </a>
         </div>
       </div>
 
@@ -224,24 +240,28 @@ export const MainPageView: React.FC<MainPageViewProps> = ({
               <h2 className="font-wiki-serif text-[1.15rem] font-bold text-[#202122] dark:text-[#eaecf0]">
                 مقالة اليوم المختارة
               </h2>
-              <button
-                type="button"
-                onClick={() =>
-                  onNavigate({ view: 'article', slug: featuredArticle.slug })
+              <a
+                href={routeToUrl({ view: 'article', slug: featuredArticle.slug })}
+                onClick={(e) =>
+                  handleSpaLinkClick(e, () =>
+                    onNavigate({ view: 'article', slug: featuredArticle.slug })
+                  )
                 }
                 className="wiki-link text-xs"
               >
                 اقرأ المقالة كاملة
-              </button>
+              </a>
             </header>
 
             <div className="p-4 text-[14.5px] leading-relaxed">
               {featuredArticle.infobox?.image && (
                 <figure className="sm:float-left sm:mr-4 mb-3 sm:w-44">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onNavigate({ view: 'article', slug: featuredArticle.slug })
+                  <a
+                    href={routeToUrl({ view: 'article', slug: featuredArticle.slug })}
+                    onClick={(e) =>
+                      handleSpaLinkClick(e, () =>
+                        onNavigate({ view: 'article', slug: featuredArticle.slug })
+                      )
                     }
                     className="block w-full cursor-pointer border border-[#c8ccd1] dark:border-[#3a3d42] bg-[#f8f9fa] dark:bg-[#181e24] p-1"
                   >
@@ -251,7 +271,7 @@ export const MainPageView: React.FC<MainPageViewProps> = ({
                       referrerPolicy="no-referrer"
                       className="w-full h-32 object-cover"
                     />
-                  </button>
+                  </a>
                   <figcaption className="text-[11px] text-[#54595d] dark:text-[#a2a9b1] mt-1 leading-snug">
                     {featuredArticle.infobox.imageCaption}
                   </figcaption>
@@ -282,42 +302,54 @@ export const MainPageView: React.FC<MainPageViewProps> = ({
               )}
 
               <div className="clear-both pt-3 mt-3 border-t border-[#eaecf0] dark:border-[#272c33] flex flex-wrap items-center justify-between gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() =>
-                    onNavigate({ view: 'article', slug: featuredArticle.slug })
+                <a
+                  href={routeToUrl({ view: 'article', slug: featuredArticle.slug })}
+                  onClick={(e) =>
+                    handleSpaLinkClick(e, () =>
+                      onNavigate({ view: 'article', slug: featuredArticle.slug })
+                    )
                   }
                   className="wiki-link font-semibold"
                 >
                   تابع القراءة ←
-                </button>
+                </a>
                 <div className="flex items-center gap-2 text-[#54595d] dark:text-[#a2a9b1]">
                   <span>مختارات أخرى:</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onNavigate({
-                        view: 'article',
-                        slug: 'العشائر_والقبائل_الكردية_الفيلية',
-                      })
+                  <a
+                    href={routeToUrl({
+                      view: 'article',
+                      slug: 'العشائر_والقبائل_الكردية_الفيلية',
+                    })}
+                    onClick={(e) =>
+                      handleSpaLinkClick(e, () =>
+                        onNavigate({
+                          view: 'article',
+                          slug: 'العشائر_والقبائل_الكردية_الفيلية',
+                        })
+                      )
                     }
                     className="wiki-link"
                   >
                     العشائر والقبائل الفيلية
-                  </button>
+                  </a>
                   <span>·</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onNavigate({
-                        view: 'article',
-                        slug: 'أعلام_وشخصيات_كردية_فيلية',
-                      })
+                  <a
+                    href={routeToUrl({
+                      view: 'article',
+                      slug: 'أعلام_وشخصيات_كردية_فيلية',
+                    })}
+                    onClick={(e) =>
+                      handleSpaLinkClick(e, () =>
+                        onNavigate({
+                          view: 'article',
+                          slug: 'أعلام_وشخصيات_كردية_فيلية',
+                        })
+                      )
                     }
                     className="wiki-link"
                   >
                     الشخصيات والأعلام
-                  </button>
+                  </a>
                 </div>
               </div>
             </div>
@@ -329,24 +361,28 @@ export const MainPageView: React.FC<MainPageViewProps> = ({
               <h2 className="font-wiki-serif text-[1.15rem] font-bold text-[#202122] dark:text-[#eaecf0]">
                 مقالة جيدة
               </h2>
-              <button
-                type="button"
-                onClick={() =>
-                  onNavigate({ view: 'article', slug: goodArticle.slug })
+              <a
+                href={routeToUrl({ view: 'article', slug: goodArticle.slug })}
+                onClick={(e) =>
+                  handleSpaLinkClick(e, () =>
+                    onNavigate({ view: 'article', slug: goodArticle.slug })
+                  )
                 }
                 className="wiki-link text-xs"
               >
                 اقرأ المقالة
-              </button>
+              </a>
             </header>
 
             <div className="p-4 text-[14.5px] leading-relaxed">
               {goodArticle.infobox?.image && (
                 <figure className="sm:float-left sm:mr-4 mb-3 sm:w-40">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onNavigate({ view: 'article', slug: goodArticle.slug })
+                  <a
+                    href={routeToUrl({ view: 'article', slug: goodArticle.slug })}
+                    onClick={(e) =>
+                      handleSpaLinkClick(e, () =>
+                        onNavigate({ view: 'article', slug: goodArticle.slug })
+                      )
                     }
                     className="block w-full cursor-pointer border border-[#c8ccd1] dark:border-[#3a3d42] bg-[#f8f9fa] dark:bg-[#181e24] p-1"
                   >
@@ -356,7 +392,7 @@ export const MainPageView: React.FC<MainPageViewProps> = ({
                       referrerPolicy="no-referrer"
                       className="w-full h-28 object-cover"
                     />
-                  </button>
+                  </a>
                 </figure>
               )}
               <p className="text-[#202122] dark:text-[#eaecf0]">
@@ -370,24 +406,28 @@ export const MainPageView: React.FC<MainPageViewProps> = ({
                 />
               </p>
               <div className="clear-both pt-2.5 mt-2.5 border-t border-[#eaecf0] dark:border-[#272c33] flex items-center justify-between text-xs">
-                <button
-                  type="button"
-                  onClick={() =>
-                    onNavigate({ view: 'article', slug: goodArticle.slug })
+                <a
+                  href={routeToUrl({ view: 'article', slug: goodArticle.slug })}
+                  onClick={(e) =>
+                    handleSpaLinkClick(e, () =>
+                      onNavigate({ view: 'article', slug: goodArticle.slug })
+                    )
                   }
                   className="wiki-link font-semibold"
                 >
                   تابع القراءة ←
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onNavigate({ view: 'article', slug: 'الشعر_والأدب_الفيلي' })
+                </a>
+                <a
+                  href={routeToUrl({ view: 'article', slug: 'الشعر_والأدب_الفيلي' })}
+                  onClick={(e) =>
+                    handleSpaLinkClick(e, () =>
+                      onNavigate({ view: 'article', slug: 'الشعر_والأدب_الفيلي' })
+                    )
                   }
                   className="wiki-link"
                 >
                   الشعر والأدب الفيلي
-                </button>
+                </a>
               </div>
             </div>
           </section>
@@ -434,13 +474,17 @@ export const MainPageView: React.FC<MainPageViewProps> = ({
               <h2 className="font-wiki-serif text-[1.15rem] font-bold text-[#202122] dark:text-[#eaecf0]">
                 في الأخبار والأحداث الجارية
               </h2>
-              <button
-                type="button"
-                onClick={() => onNavigate({ view: 'recent_changes' })}
+              <a
+                href={routeToUrl({ view: 'recent_changes' })}
+                onClick={(e) =>
+                  handleSpaLinkClick(e, () =>
+                    onNavigate({ view: 'recent_changes' })
+                  )
+                }
                 className="wiki-link text-xs"
               >
                 أحدث التحديثات
-              </button>
+              </a>
             </header>
 
             <div className="p-4 text-[14px] leading-relaxed">
@@ -493,13 +537,17 @@ export const MainPageView: React.FC<MainPageViewProps> = ({
               <h2 className="font-wiki-serif text-[1.15rem] font-bold text-[#202122] dark:text-[#eaecf0]">
                 أبواب وتصنيفات ويكي فيلي
               </h2>
-              <button
-                type="button"
-                onClick={() => onNavigate({ view: 'categories_index' })}
+              <a
+                href={routeToUrl({ view: 'categories_index' })}
+                onClick={(e) =>
+                  handleSpaLinkClick(e, () =>
+                    onNavigate({ view: 'categories_index' })
+                  )
+                }
                 className="wiki-link text-xs"
               >
                 شجرة التصنيفات الكاملة
-              </button>
+              </a>
             </header>
 
             <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3.5 text-[13.5px]">
@@ -567,30 +615,40 @@ export const MainPageView: React.FC<MainPageViewProps> = ({
           <h2 className="font-wiki-serif text-[1.15rem] font-bold text-[#202122] dark:text-[#eaecf0]">
             صورة اليوم المختارة
           </h2>
-          <button
-            type="button"
-            onClick={() =>
-              onNavigate({
-                view: 'article',
-                slug: MAIN_PAGE_PICTURE_OF_THE_DAY.targetSlug,
-              })
+          <a
+            href={routeToUrl({
+              view: 'article',
+              slug: MAIN_PAGE_PICTURE_OF_THE_DAY.targetSlug,
+            })}
+            onClick={(e) =>
+              handleSpaLinkClick(e, () =>
+                onNavigate({
+                  view: 'article',
+                  slug: MAIN_PAGE_PICTURE_OF_THE_DAY.targetSlug,
+                })
+              )
             }
             className="wiki-link text-xs"
           >
             المقالة المرتبطة
-          </button>
+          </a>
         </header>
 
         <div className="p-4 flex flex-col md:flex-row gap-5 items-center">
-          <button
-            type="button"
-            onClick={() =>
-              onNavigate({
-                view: 'article',
-                slug: MAIN_PAGE_PICTURE_OF_THE_DAY.targetSlug,
-              })
+          <a
+            href={routeToUrl({
+              view: 'article',
+              slug: MAIN_PAGE_PICTURE_OF_THE_DAY.targetSlug,
+            })}
+            onClick={(e) =>
+              handleSpaLinkClick(e, () =>
+                onNavigate({
+                  view: 'article',
+                  slug: MAIN_PAGE_PICTURE_OF_THE_DAY.targetSlug,
+                })
+              )
             }
-            className="w-full md:w-[420px] shrink-0 border border-[#c8ccd1] dark:border-[#3a3d42] bg-[#f8f9fa] dark:bg-[#181e24] p-1.5 cursor-pointer"
+            className="block w-full md:w-[420px] shrink-0 border border-[#c8ccd1] dark:border-[#3a3d42] bg-[#f8f9fa] dark:bg-[#181e24] p-1.5 cursor-pointer"
           >
             <img
               src={MAIN_PAGE_PICTURE_OF_THE_DAY.image}
@@ -598,7 +656,7 @@ export const MainPageView: React.FC<MainPageViewProps> = ({
               referrerPolicy="no-referrer"
               className="w-full aspect-video object-cover"
             />
-          </button>
+          </a>
 
           <div className="space-y-2 text-[14.5px] leading-relaxed">
             <h3 className="font-semibold text-[#202122] dark:text-[#eaecf0]">
@@ -616,18 +674,23 @@ export const MainPageView: React.FC<MainPageViewProps> = ({
             </p>
             <div className="text-xs text-[#54595d] dark:text-[#a2a9b1] pt-1">
               الأرشيف الجغرافي · أرشيف ويكي فيلي للوسائط ·{' '}
-              <button
-                type="button"
-                onClick={() =>
-                  onNavigate({
-                    view: 'category',
-                    name: 'جغرافيا زاغروس وإيلام',
-                  })
+              <a
+                href={routeToUrl({
+                  view: 'category',
+                  name: 'جغرافيا زاغروس وإيلام',
+                })}
+                onClick={(e) =>
+                  handleSpaLinkClick(e, () =>
+                    onNavigate({
+                      view: 'category',
+                      name: 'جغرافيا زاغروس وإيلام',
+                    })
+                  )
                 }
                 className="wiki-link"
               >
                 تصنيف:جغرافيا زاغروس وإيلام
-              </button>
+              </a>
             </div>
           </div>
         </div>
@@ -643,13 +706,17 @@ export const MainPageView: React.FC<MainPageViewProps> = ({
             <span className="text-[#54595d] dark:text-[#a2a9b1] tabular-nums">
               {articles.length} مقالة كاملة في {WIKI_PORTALS.length} بوابات
             </span>
-            <button
-              type="button"
-              onClick={() => onNavigate({ view: 'portals_index' })}
+            <a
+              href={routeToUrl({ view: 'portals_index' })}
+              onClick={(e) =>
+                handleSpaLinkClick(e, () =>
+                  onNavigate({ view: 'portals_index' })
+                )
+              }
               className="wiki-link"
             >
               دليل البوابات الكامل
-            </button>
+            </a>
           </div>
         </header>
 
@@ -803,15 +870,17 @@ export const MainPageView: React.FC<MainPageViewProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-3 text-xs">
           {WIKIMEDIA_SISTER_PROJECTS.map((proj) => (
             <div key={proj.name}>
-              <button
-                type="button"
-                onClick={() =>
-                  onNavigate({ view: 'category', name: proj.categoryTarget })
+              <a
+                href={routeToUrl({ view: 'category', name: proj.categoryTarget })}
+                onClick={(e) =>
+                  handleSpaLinkClick(e, () =>
+                    onNavigate({ view: 'category', name: proj.categoryTarget })
+                  )
                 }
                 className="wiki-link font-semibold text-[13px]"
               >
                 {proj.name}
-              </button>
+              </a>
               <p className="text-[#54595d] dark:text-[#a2a9b1] mt-0.5">
                 {proj.desc}
               </p>

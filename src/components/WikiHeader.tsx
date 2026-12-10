@@ -13,6 +13,7 @@ import {
   User,
 } from 'lucide-react';
 import { WikiArticle, WikiRoute, WikiUserAccount } from '../types/wiki';
+import { handleSpaLinkClick, routeToUrl } from '../utils/seoManager';
 
 interface WikiHeaderProps {
   articles: WikiArticle[];
@@ -266,10 +267,12 @@ export const WikiHeader: React.FC<WikiHeaderProps> = ({
             <Menu className="w-5 h-5" />
           </button>
 
-          <button
-            type="button"
-            onClick={() => onNavigate({ view: 'main' })}
-            className="flex items-center gap-2.5 text-right group cursor-pointer focus-visible:outline-2 focus-visible:outline-[#3366cc] rounded px-1 py-0.5"
+          <a
+            href={routeToUrl({ view: 'main' })}
+            onClick={(e) =>
+              handleSpaLinkClick(e, () => onNavigate({ view: 'main' }))
+            }
+            className="flex items-center gap-2.5 text-right group cursor-pointer focus-visible:outline-2 focus-visible:outline-[#3366cc] rounded px-1 py-0.5 no-underline"
           >
             <WikipediaGlobeLogo className="w-10 h-10 sm:w-11 sm:h-11 shrink-0" />
             <div className="flex flex-col leading-tight">
@@ -280,7 +283,7 @@ export const WikiHeader: React.FC<WikiHeaderProps> = ({
                 موسوعة حرة للكرد الفيليين
               </span>
             </div>
-          </button>
+          </a>
         </div>
 
         {/* Zone 2 (Middle on Desktop, Full-Width Second Row on Mobile): Official Vector 2022 Instant Search Box */}
@@ -324,14 +327,16 @@ export const WikiHeader: React.FC<WikiHeaderProps> = ({
                 <ul role="listbox" className="divide-y divide-[#eaecf0] dark:divide-[#272c33]">
                   {suggestions.map(({ art, matchedKw }, idx) => (
                     <li key={art.slug}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onNavigate({ view: 'article', slug: art.slug });
-                          setIsSearchOpen(false);
-                          setQuery('');
-                        }}
-                        className={`w-full flex items-center gap-3 px-3 py-2 text-right transition-colors cursor-pointer ${
+                      <a
+                        href={routeToUrl({ view: 'article', slug: art.slug })}
+                        onClick={(e) =>
+                          handleSpaLinkClick(e, () => {
+                            onNavigate({ view: 'article', slug: art.slug });
+                            setIsSearchOpen(false);
+                            setQuery('');
+                          })
+                        }
+                        className={`w-full flex items-center gap-3 px-3 py-2 text-right transition-colors cursor-pointer no-underline ${
                           idx === highlightedIdx
                             ? 'bg-[#eaf3ff] dark:bg-[#223044]'
                             : 'hover:bg-[#f8f9fa] dark:hover:bg-[#20272e]'
@@ -363,7 +368,7 @@ export const WikiHeader: React.FC<WikiHeaderProps> = ({
                             )}
                           </div>
                         </div>
-                      </button>
+                      </a>
                     </li>
                   ))}
                 </ul>

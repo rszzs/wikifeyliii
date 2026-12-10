@@ -33,6 +33,31 @@ export default defineConfig(() => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    build: {
+      chunkSizeWarningLimit: 1200,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules')) {
+              return 'vendor';
+            }
+            if (id.includes('wikiWebBatch5')) {
+              return 'wiki-data-batch5';
+            }
+            if (id.includes('wikiWebBatch4')) {
+              return 'wiki-data-batch4';
+            }
+            if (id.includes('wikiWebBatch3')) {
+              return 'wiki-data-batch3';
+            }
+            if (id.includes('wikiWebBatch2') || id.includes('wikiWebTribes') || id.includes('wikiWebFigures')) {
+              return 'wiki-data-batch1-2';
+            }
+            return undefined;
+          },
+        },
+      },
+    },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.

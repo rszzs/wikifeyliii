@@ -141,6 +141,8 @@ interface InlineWikiTextProps {
   onCreateRedLink: (title: string) => void;
   onReferenceHover?: (ref: WikiReference | null, anchorEl: HTMLElement | null) => void;
   onReferenceClick?: (refId: number) => void;
+  disableLinks?: boolean;
+  depth?: number;
 }
 
 export const InlineWikiText: React.FC<InlineWikiTextProps> = ({
@@ -151,10 +153,30 @@ export const InlineWikiText: React.FC<InlineWikiTextProps> = ({
   onCreateRedLink,
   onReferenceHover,
   onReferenceClick,
+  disableLinks = false,
+  depth = 0,
 }) => {
-  // Tokenize [[target|label]], '''bold''', ''italic'', and [1] references
-  const tokenRegex = /(\[\[[^\]]+\]\]|'''[^']+'''|''[^']+''|\[\d+\])/g;
+  if (!text) return null;
+  if (depth > 4) return <>{text}</>;
+
+  // Tokenize [[target|label]], '''''bold+italic''''', '''bold''', ''italic'', and [1] references
+  const tokenRegex =
+    /(\[\[[^\]]+\]\]|'''''(?:(?!''''').)+'''''|'''(?:(?!''').)+'''|''(?:(?!'').)+''|\[\d+\])/g;
   const tokens = text.split(tokenRegex);
+
+  const renderNested = (inner: string, noLinks = disableLinks) => (
+    <InlineWikiText
+      text={inner}
+      articleLookup={articleLookup}
+      references={references}
+      onNavigateArticle={onNavigateArticle}
+      onCreateRedLink={onCreateRedLink}
+      onReferenceHover={onReferenceHover}
+      onReferenceClick={onReferenceClick}
+      disableLinks={noLinks}
+      depth={depth + 1}
+    />
+  );
 
   return (
     <>
@@ -164,9 +186,16 @@ export const InlineWikiText: React.FC<InlineWikiTextProps> = ({
         // Wiki link: [[Target]] or [[Target|Display]]
         if (token.startsWith('[[') && token.endsWith(']]')) {
           const inner = token.slice(2, -2);
-          const [rawTarget, rawLabel] = inner.split('|');
+          const pipeIdx = inner.indexOf('|');
+          const rawTarget = pipeIdx >= 0 ? inner.slice(0, pipeIdx) : inner;
+          const rawLabel = pipeIdx >= 0 ? inner.slice(pipeIdx + 1) : rawTarget;
           const targetTitle = rawTarget.trim();
-          const label = (rawLabel ?? rawTarget).trim();
+          const label = rawLabel.trim() || targetTitle;
+
+          if (disableLinks) {
+            return <React.Fragment key={idx}>{renderNested(label, true)}</React.Fragment>;
+          }
+
           const targetSlug = normalizeWikiSlug(targetTitle);
 
           // Try slug or exact title match
@@ -179,6 +208,9 @@ export const InlineWikiText: React.FC<InlineWikiTextProps> = ({
               }
             }
           }
+
+          const renderedLabel =
+            label.includes("''") ? renderNested(label, true) : label;
 
           if (matchedArticle) {
             const href = routeToUrl({
@@ -197,7 +229,7 @@ export const InlineWikiText: React.FC<InlineWikiTextProps> = ({
                 title={matchedArticle.title}
                 className="wiki-link inline font-inherit p-0 m-0 border-0 bg-transparent text-right align-baseline"
               >
-                {label}
+                {renderedLabel}
               </a>
             );
           }
@@ -217,25 +249,34 @@ export const InlineWikiText: React.FC<InlineWikiTextProps> = ({
               title={`${targetTitle} (الصفحة غير موجودة — انقر لإنشائها)`}
               className="wiki-redlink inline font-inherit p-0 m-0 border-0 bg-transparent text-right align-baseline"
             >
-              {label}
+              {renderedLabel}
             </a>
           );
         }
 
-        // Bold '''text'''
-        if (token.startsWith("'''") && token.endsWith("'''")) {
+        // Bold + Italic '''''text'''''
+        if (token.length > 10 && token.startsWith("'''''") && token.endsWith("'''''")) {
           return (
             <strong key={idx} className="font-semibold text-[#202122] dark:text-[#f8f9fa]">
-              {token.slice(3, -3)}
+              <em className="italic">{renderNested(token.slice(5, -5))}</em>
+            </strong>
+          );
+        }
+
+        // Bold '''text'''
+        if (token.length > 6 && token.startsWith("'''") && token.endsWith("'''")) {
+          return (
+            <strong key={idx} className="font-semibold text-[#202122] dark:text-[#f8f9fa]">
+              {renderNested(token.slice(3, -3))}
             </strong>
           );
         }
 
         // Italic ''text''
-        if (token.startsWith("''") && token.endsWith("''")) {
+        if (token.length > 4 && token.startsWith("''") && token.endsWith("''")) {
           return (
             <em key={idx} className="italic">
-              {token.slice(2, -2)}
+              {renderNested(token.slice(2, -2))}
             </em>
           );
         }

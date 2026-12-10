@@ -26,6 +26,7 @@ import { WEB_BATCH5_LANGUAGE_LITERATURE_ARTICLES } from './wikiWebBatch5Language
 import { WEB_BATCH5_HERITAGE_ARTS_CULTURE_ARTICLES } from './wikiWebBatch5HeritageArtsCulture';
 import { WEB_BATCH5_ECONOMY_SOCIETY_LAW_ARTICLES } from './wikiWebBatch5EconomySocietyLaw';
 import { WEB_BATCH5_CIVILIZATION_SPORTS_ARTICLES } from './wikiWebBatch5CivilizationSports';
+import { CUSTOM_FEYLI_INSTITUTIONS_ARTICLES } from './wikiCustomInstitutionsArticles';
 import { enrichAllArticles } from './wikiArticleEnricher';
 
 export const IMG_ZAGROS =
@@ -1908,6 +1909,7 @@ export const INITIAL_ARTICLES: WikiArticle[] = enrichAllArticles([
   ...WEB_BATCH5_HERITAGE_ARTS_CULTURE_ARTICLES,
   ...WEB_BATCH5_ECONOMY_SOCIETY_LAW_ARTICLES,
   ...WEB_BATCH5_CIVILIZATION_SPORTS_ARTICLES,
+  ...CUSTOM_FEYLI_INSTITUTIONS_ARTICLES,
 ]).map(buildInitialRevisions);
 
 export const INITIAL_RECENT_CHANGES: RecentChangeEntry[] = INITIAL_ARTICLES.slice(

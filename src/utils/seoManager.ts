@@ -313,6 +313,9 @@ export function updatePageSeo(params: {
     );
     ogType = 'article';
     ogImage = resolveOptimizedOgImage(activeArticle.infobox?.image, origin);
+    if (route.tab && route.tab !== 'read') {
+      robots = 'noindex, follow';
+    }
 
     const primaryPortal = activeArticle.portals[0];
     const breadcrumbs: Record<string, unknown>[] = [

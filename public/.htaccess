@@ -15,6 +15,21 @@ Options -Indexes
   </IfModule>
 </FilesMatch>
 
+# Gzip / Deflate compression for fast crawling and low JS/HTML transfer size
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css application/xml application/javascript application/json image/svg+xml
+</IfModule>
+
+# Long-lived caching for fingerprinted static assets and images
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType image/jpeg "access plus 1 month"
+  ExpiresByType image/png "access plus 1 month"
+  ExpiresByType image/x-icon "access plus 1 month"
+</IfModule>
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
@@ -30,17 +45,24 @@ Options -Indexes
   RewriteCond %{HTTP_HOST} !^127\.0\.0\.1
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
+  # Canonicalize www to non-www to prevent duplicate indexing
+  RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+  RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+
+  # Dynamic robots.txt with absolute Sitemap URL matching active domain
+  RewriteRule ^robots\.txt$ render.php?mode=robots [L,QSA]
+
   # Dynamic sitemap.xml (includes newly created MySQL articles)
   RewriteRule ^sitemap\.xml$ render.php?mode=sitemap [L,QSA]
 
-  # Route homepage through render.php for dynamic absolute OpenGraph & favicon tags
+  # Route homepage through render.php for dynamic OpenGraph, semantic HTML & favicons
   RewriteRule ^$ render.php [L,QSA]
 
-  # Let real static files (assets, images, favicons, api/wiki.php, robots.txt) pass through directly
+  # Let real static files (assets, images, favicons, api/wiki.php) pass through directly
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteRule ^ - [L]
 
-  # Route all /wiki/* and SPA paths through render.php for WhatsApp/Telegram/SEO previews
+  # Route all /wiki/* and SPA paths through render.php for SEO, crawlers & link previews
   RewriteRule ^ render.php [L,QSA]
 </IfModule>
