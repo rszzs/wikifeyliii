@@ -12,6 +12,7 @@ interface SeoArticleEntry {
   imageAlt: string;
   portals: string[];
   categories: string[];
+  keywords?: string[];
   featuredStatus: string;
 }
 
@@ -28,11 +29,25 @@ interface SeoCategoryEntry {
   portalName: string;
 }
 
+interface SeoSiteInfo {
+  siteName: string;
+  fullName: string;
+  alternateName: string;
+  tagline: string;
+  description: string;
+  language: string;
+  license: string;
+  licenseUrl: string;
+  editorialTeam: string;
+  coreKeywords: string[];
+}
+
 interface SeoIndexData {
   siteName: string;
   defaultTitle: string;
   defaultDescription: string;
   defaultImage: string;
+  siteInfo?: SeoSiteInfo;
   articles: SeoArticleEntry[];
   portals: SeoPortalEntry[];
   categories: SeoCategoryEntry[];
@@ -104,6 +119,7 @@ function resolveOrigin(req: express.Request): string {
 interface PageMeta {
   title: string;
   description: string;
+  keywords: string[];
   canonicalUrl: string;
   ogType: 'website' | 'article';
   ogImage: string;
@@ -117,9 +133,24 @@ function resolvePageMeta(pathname: string, queryQ: string, origin: string): Page
   const canonicalUrl = `${origin}${cleanPath === '/' ? '/' : cleanPath}`;
   const defaultImg = `${origin}${seoIndex.defaultImage}`;
   const faviconLogo = `${origin}/favicon-192x192.png`;
+  const defaultKeywords = seoIndex.siteInfo?.coreKeywords || [
+    'ويكي فيلي',
+    'الكرد الفيليون',
+    'موسوعة الكرد الفيليين',
+    'الهوية الوطنية العراقية',
+    'عشائر الكرد الفيليين',
+    'خانقين',
+    'مندلي',
+    'بدرة',
+    'جصان',
+    'إيلام',
+    'بشتكوه',
+    'اللهجة الفيلية',
+  ];
 
   let title = seoIndex.defaultTitle;
   let description = seoIndex.defaultDescription;
+  let keywords: string[] = [...defaultKeywords];
   let ogType: 'website' | 'article' = 'website';
   let ogImage = defaultImg;
   let ogImageAlt = 'سلسلة جبال زاغروس وموطن الكرد الفيليين — موسوعة ويكي فيلي';
@@ -240,6 +271,10 @@ function resolvePageMeta(pathname: string, queryQ: string, origin: string): Page
         ogType = 'article';
         ogImage = `${origin}${art.ogImage}`;
         ogImageAlt = art.imageAlt || `${art.title} — ${seoIndex.siteName}`;
+        keywords =
+          art.keywords && art.keywords.length > 0
+            ? art.keywords
+            : [art.title, ...art.categories, 'الكرد الفيليون', seoIndex.siteName];
 
         const breadcrumbs: Record<string, unknown>[] = [
           {
@@ -264,6 +299,9 @@ function resolvePageMeta(pathname: string, queryQ: string, origin: string): Page
           item: canonicalUrl,
         });
 
+        const fullSiteName = seoIndex.siteInfo?.fullName || seoIndex.defaultTitle;
+        const editorialTeam = seoIndex.siteInfo?.editorialTeam || 'محررو ويكي فيلي';
+
         jsonLd = {
           '@context': 'https://schema.org',
           '@graph': [
@@ -285,9 +323,16 @@ function resolvePageMeta(pathname: string, queryQ: string, origin: string): Page
                 height: 630,
               },
               articleSection: art.portals[0] || 'الكرد الفيليون',
+              keywords: keywords.join(', '),
+              isPartOf: {
+                '@type': 'WebSite',
+                name: fullSiteName,
+                alternateName: seoIndex.siteInfo?.alternateName || 'Wiki Feyli',
+                url: `${origin}/`,
+              },
               publisher: {
                 '@type': 'Organization',
-                name: seoIndex.siteName,
+                name: fullSiteName,
                 url: `${origin}/`,
                 logo: {
                   '@type': 'ImageObject',
@@ -298,8 +343,11 @@ function resolvePageMeta(pathname: string, queryQ: string, origin: string): Page
               },
               author: {
                 '@type': 'Organization',
-                name: 'محررو ويكي فيلي',
+                name: editorialTeam,
               },
+              license:
+                seoIndex.siteInfo?.licenseUrl ||
+                'https://creativecommons.org/licenses/by-sa/4.0/deed.ar',
               isAccessibleForFree: true,
             },
             {
@@ -315,6 +363,7 @@ function resolvePageMeta(pathname: string, queryQ: string, origin: string): Page
   return {
     title,
     description,
+    keywords,
     canonicalUrl,
     ogType,
     ogImage,
@@ -327,24 +376,33 @@ function resolvePageMeta(pathname: string, queryQ: string, origin: string): Page
 function buildSeoHeadHtml(meta: PageMeta, origin: string): string {
   const safeTitle = escapeHtml(meta.title);
   const safeDesc = escapeHtml(meta.description);
+  const safeKeywords = escapeHtml(meta.keywords.join(', '));
   const safeUrl = escapeHtml(meta.canonicalUrl);
   const safeImg = escapeHtml(meta.ogImage);
   const safeImgAlt = escapeHtml(meta.ogImageAlt);
-  const safeSiteName = escapeHtml(seoIndex.siteName);
+  const safeSiteName = escapeHtml(seoIndex.siteInfo?.fullName || seoIndex.siteName);
+  const safeAuthor = escapeHtml(seoIndex.siteInfo?.editorialTeam || 'محررو ويكي فيلي');
   const safeOrigin = escapeHtml(origin);
   const safeJsonLd = JSON.stringify(meta.jsonLd).replace(/</g, '\\u003c');
+  const articleTagsHtml =
+    meta.ogType === 'article'
+      ? meta.keywords
+          .slice(0, 8)
+          .map((kw) => `\n    <meta property="article:tag" content="${escapeHtml(kw)}" />`)
+          .join('')
+      : '';
 
   return `<!-- WIKI_SEO_HEAD_START -->
     <title>${safeTitle}</title>
     <meta name="description" content="${safeDesc}" />
-    <meta name="keywords" content="ويكي فيلي, الكرد الفيليون, موسوعة الكرد الفيليين, عشائر الكرد الفيليين, خانقين, مندلي, بدرة, جصان, إيلام, بشتكوه, اللهجة الفيلية, الهورة, تاريخ الكرد الفيليين" />
+    <meta name="keywords" content="${safeKeywords}" />
     <meta name="robots" content="${escapeHtml(meta.robots)}" />
-    <meta name="author" content="محررو ويكي فيلي" />
+    <meta name="author" content="${safeAuthor}" />
     <meta name="application-name" content="${safeSiteName}" />
     <meta name="apple-mobile-web-app-title" content="${safeSiteName}" />
     <meta name="theme-color" content="#ffffff" />
     <link rel="canonical" href="${safeUrl}" />
-    <link rel="sitemap" type="application/xml" title="Sitemap" href="${safeOrigin}/sitemap.xml" />
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="${safeOrigin}/sitemap.xml" />${articleTagsHtml}
 
     <!-- Brand Favicons & Mini-Icons for WhatsApp, Telegram, Browsers & Mobile -->
     <link rel="icon" href="${safeOrigin}/favicon.ico" sizes="any" />
@@ -352,7 +410,6 @@ function buildSeoHeadHtml(meta: PageMeta, origin: string): string {
     <link rel="icon" type="image/png" sizes="32x32" href="${safeOrigin}/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="${safeOrigin}/favicon-16x16.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="${safeOrigin}/favicon-192x192.png" />
-    <link rel="icon" type="image/svg+xml" href="${safeOrigin}/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="${safeOrigin}/apple-touch-icon.png" />
     <link rel="manifest" href="${safeOrigin}/site.webmanifest" />
 

@@ -159,16 +159,34 @@ export const WikiHeader: React.FC<WikiHeaderProps> = ({
 
   const trimmed = query.trim();
   const suggestions = trimmed
-    ? articles
-        .filter((a) => {
-          const q = trimmed.toLowerCase();
-          return (
-            a.title.toLowerCase().includes(q) ||
-            a.shortDescription.toLowerCase().includes(q) ||
-            a.categories.some((c) => c.toLowerCase().includes(q))
-          );
-        })
-        .slice(0, 6)
+    ? (() => {
+        const q = trimmed.toLowerCase();
+        const scored: Array<{ art: WikiArticle; score: number; matchedKw?: string }> = [];
+        for (const a of articles) {
+          const titleLower = a.title.toLowerCase();
+          if (titleLower === q) {
+            scored.push({ art: a, score: 100 });
+          } else if (titleLower.startsWith(q)) {
+            scored.push({ art: a, score: 80 });
+          } else if (titleLower.includes(q)) {
+            scored.push({ art: a, score: 60 });
+          } else {
+            const matchedKw = (a.keywords || []).find((k) =>
+              k.toLowerCase().includes(q)
+            );
+            if (matchedKw) {
+              scored.push({ art: a, score: 45, matchedKw });
+            } else if (a.categories.some((c) => c.toLowerCase().includes(q))) {
+              scored.push({ art: a, score: 35 });
+            } else if (a.shortDescription.toLowerCase().includes(q)) {
+              scored.push({ art: a, score: 25 });
+            }
+          }
+        }
+        return scored
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 7);
+      })()
     : [];
 
   useEffect(() => {
@@ -200,7 +218,7 @@ export const WikiHeader: React.FC<WikiHeaderProps> = ({
       return;
     }
     if (highlightedIdx >= 0 && suggestions[highlightedIdx]) {
-      onNavigate({ view: 'article', slug: suggestions[highlightedIdx].slug });
+      onNavigate({ view: 'article', slug: suggestions[highlightedIdx].art.slug });
       setIsSearchOpen(false);
       setQuery('');
       return;
@@ -304,7 +322,7 @@ export const WikiHeader: React.FC<WikiHeaderProps> = ({
             <div className="absolute right-0 left-0 top-full mt-0.5 bg-white dark:bg-[#181e24] border border-[#a2a9b1] dark:border-[#54595d] shadow-md rounded-[2px] z-50 overflow-hidden">
               {suggestions.length > 0 ? (
                 <ul role="listbox" className="divide-y divide-[#eaecf0] dark:divide-[#272c33]">
-                  {suggestions.map((art, idx) => (
+                  {suggestions.map(({ art, matchedKw }, idx) => (
                     <li key={art.slug}>
                       <button
                         type="button"
@@ -336,7 +354,13 @@ export const WikiHeader: React.FC<WikiHeaderProps> = ({
                             {art.title}
                           </div>
                           <div className="text-xs text-[#54595d] dark:text-[#a2a9b1] truncate">
-                            {art.shortDescription}
+                            {matchedKw ? (
+                              <span>
+                                كلمة مفتاحية: <strong className="font-medium text-[#3366cc] dark:text-[#6b9eff]">{matchedKw}</strong> · {art.shortDescription}
+                              </span>
+                            ) : (
+                              art.shortDescription
+                            )}
                           </div>
                         </div>
                       </button>

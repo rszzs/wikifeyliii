@@ -1,12 +1,12 @@
 import type React from 'react';
 import { WIKI_PORTALS } from '../data/wikiData';
+import { WIKI_SITE_INFO } from '../data/wikiSiteMeta';
 import { ArticleTab, WikiArticle, WikiRoute } from '../types/wiki';
 import { normalizeWikiSlug } from './wikiParser';
 
-const SITE_NAME = 'ويكي فيلي';
-const DEFAULT_TITLE = 'ويكي فيلي – الموسوعة الحرة للكرد الفيليين';
-const DEFAULT_DESCRIPTION =
-  'استكشف ويكي فيلي، الموسوعة الحرة الشاملة لتوثيق تاريخ الكرد الفيليين، العشائر والقبائل، الأعلام، المدن، اللهجة الفيلية، والتراث بتصميم ويكيبيديا الرسمي.';
+const SITE_NAME = WIKI_SITE_INFO.siteName;
+const DEFAULT_TITLE = WIKI_SITE_INFO.fullName;
+const DEFAULT_DESCRIPTION = WIKI_SITE_INFO.description;
 const DEFAULT_IMAGE_PATH = '/og-wikifeyli.jpg';
 
 /**
@@ -263,6 +263,7 @@ export function updatePageSeo(params: {
   let ogType: 'website' | 'article' = 'website';
   let ogImage = defaultImageUrl;
   let robots = 'index, follow, max-image-preview:large, max-snippet:-1';
+  let pageKeywords: string[] = [...WIKI_SITE_INFO.coreKeywords];
   let jsonLd: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -337,6 +338,16 @@ export function updatePageSeo(params: {
       item: canonicalUrl,
     });
 
+    pageKeywords =
+      activeArticle.keywords && activeArticle.keywords.length > 0
+        ? activeArticle.keywords
+        : [
+            activeArticle.title,
+            'الكرد الفيليون',
+            WIKI_SITE_INFO.siteName,
+            ...activeArticle.categories,
+          ];
+
     jsonLd = {
       '@context': 'https://schema.org',
       '@graph': [
@@ -353,21 +364,23 @@ export function updatePageSeo(params: {
           },
           image: ogImage,
           articleSection: activeArticle.portals[0] || 'الكرد الفيليون',
-          keywords: [
-            activeArticle.title,
-            'الكرد الفيليون',
-            'ويكي فيلي',
-            ...activeArticle.categories,
-          ].join(', '),
+          keywords: pageKeywords.join(', '),
+          isPartOf: {
+            '@type': 'WebSite',
+            name: WIKI_SITE_INFO.fullName,
+            alternateName: WIKI_SITE_INFO.alternateName,
+            url: `${origin}/`,
+          },
           publisher: {
             '@type': 'Organization',
-            name: SITE_NAME,
+            name: WIKI_SITE_INFO.fullName,
             url: `${origin}/`,
           },
           author: {
             '@type': 'Organization',
-            name: 'محررو ويكي فيلي',
+            name: WIKI_SITE_INFO.editorialTeam,
           },
+          license: WIKI_SITE_INFO.licenseUrl,
           isAccessibleForFree: true,
         },
         {
@@ -471,12 +484,15 @@ export function updatePageSeo(params: {
   document.title = title;
   upsertCanonical(canonicalUrl);
   upsertMeta('name', 'description', description);
+  upsertMeta('name', 'keywords', pageKeywords.join(', '));
+  upsertMeta('name', 'application-name', WIKI_SITE_INFO.fullName);
+  upsertMeta('name', 'author', WIKI_SITE_INFO.editorialTeam);
   upsertMeta('name', 'robots', robots);
   upsertMeta('itemprop', 'name', title);
   upsertMeta('itemprop', 'description', description);
   upsertMeta('itemprop', 'image', ogImage);
   upsertMeta('property', 'og:type', ogType);
-  upsertMeta('property', 'og:site_name', SITE_NAME);
+  upsertMeta('property', 'og:site_name', WIKI_SITE_INFO.fullName);
   upsertMeta('property', 'og:locale', 'ar_IQ');
   upsertMeta('property', 'og:title', title);
   upsertMeta('property', 'og:description', description);

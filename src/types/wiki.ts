@@ -27,6 +27,7 @@ export interface WikiReference {
   author?: string;
   publisher?: string;
   year?: string;
+  url?: string;
 }
 
 export interface WikiRevision {
@@ -75,6 +76,7 @@ export interface WikiArticle {
   references: WikiReference[];
   categories: string[];
   portals: string[];
+  keywords?: string[];
   interwiki: WikiInterwiki[];
   navboxTitle?: string;
   navboxLinks?: string[];

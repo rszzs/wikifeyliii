@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Search, Star } from 'lucide-react';
 import { WIKI_CATEGORIES, WIKI_PORTALS } from '../data/wikiData';
+import { WIKI_SITE_INFO } from '../data/wikiSiteMeta';
 import {
   AppearanceSettings,
   RecentChangeEntry,
@@ -548,25 +549,57 @@ export const SearchPageView: React.FC<{
   const [input, setInput] = useState(initialQuery);
   const [selectedCategory, setSelectedCategory] = useState('الكل');
 
+  useEffect(() => {
+    setInput(initialQuery);
+  }, [initialQuery]);
+
   const trimmed = input.trim().toLowerCase();
   const results = useMemo(() => {
-    return articles.filter((art) => {
+    const matches: Array<{ art: WikiArticle; score: number }> = [];
+    for (const art of articles) {
       const catOk =
         selectedCategory === 'الكل' ||
         art.categories.includes(selectedCategory);
-      if (!catOk) return false;
-      if (!trimmed) return true;
+      if (!catOk) continue;
+      if (!trimmed) {
+        matches.push({ art, score: 0 });
+        continue;
+      }
+      const titleLower = art.title.toLowerCase();
+      const kwList = (art.keywords || []).map((k) => k.toLowerCase());
       const blob = [
         art.title,
         art.shortDescription,
+        ...(art.keywords || []),
         ...art.leadParagraphs,
-        ...art.sections.flatMap((s) => [s.title, ...s.paragraphs]),
+        ...art.sections.flatMap((s) => [
+          s.title,
+          ...s.paragraphs,
+          ...(s.bullets || []),
+        ]),
+        ...(art.infobox?.rows.flatMap((r) => [r.label, r.value]) || []),
+        ...art.references.map((r) => r.text),
         ...art.categories,
+        ...art.portals,
+        WIKI_SITE_INFO.siteName,
+        WIKI_SITE_INFO.fullName,
       ]
         .join(' ')
         .toLowerCase();
-      return blob.includes(trimmed);
-    });
+      if (!blob.includes(trimmed)) continue;
+
+      let score = 10;
+      if (titleLower === trimmed) score = 100;
+      else if (titleLower.includes(trimmed)) score = 70;
+      else if (kwList.some((k) => k === trimmed)) score = 60;
+      else if (kwList.some((k) => k.includes(trimmed))) score = 45;
+      else if (art.shortDescription.toLowerCase().includes(trimmed)) score = 30;
+      matches.push({ art, score });
+    }
+    if (trimmed) {
+      matches.sort((a, b) => b.score - a.score);
+    }
+    return matches.map((m) => m.art);
   }, [articles, trimmed, selectedCategory]);
 
   const exactExists =
@@ -579,6 +612,9 @@ export const SearchPageView: React.FC<{
         <h1 className="font-wiki-serif text-[1.9rem] font-normal">
           نتائج البحث
         </h1>
+        <p className="text-xs text-[#54595d] dark:text-[#a2a9b1] mt-1">
+          {WIKI_SITE_INFO.fullName} — {WIKI_SITE_INFO.tagline} ({articles.length.toLocaleString('en-US')} مقالة موثقة)
+        </p>
       </header>
 
       <form
@@ -594,7 +630,7 @@ export const SearchPageView: React.FC<{
             type="search"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="ابحث في نصوص وعناوين ويكي فيلي..."
+            placeholder="ابحث في العناوين والكلمات المفتاحية والنصوص والمصادر..."
             className="w-full h-9 pr-9 pl-3 text-sm bg-white dark:bg-[#181e24] border border-[#a2a9b1] dark:border-[#54595d] rounded-[2px] focus:outline-none focus:border-[#3366cc]"
           />
         </div>
@@ -619,6 +655,32 @@ export const SearchPageView: React.FC<{
         </button>
       </form>
 
+      {/* Quick Core Keywords Strip */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#54595d] dark:text-[#a2a9b1]">
+        <span className="font-semibold text-[#202122] dark:text-[#eaecf0]">
+          كلمات مفتاحية شائعة:
+        </span>
+        {WIKI_SITE_INFO.coreKeywords.slice(0, 8).map((kw, idx) => (
+          <React.Fragment key={kw}>
+            <button
+              type="button"
+              onClick={() => {
+                setInput(kw);
+                onNavigate({ view: 'search', query: kw });
+              }}
+              className="wiki-link cursor-pointer"
+            >
+              {kw}
+            </button>
+            {idx < 7 && (
+              <span aria-hidden="true" className="text-[#a2a9b1]">
+                ·
+              </span>
+            )}
+          </React.Fragment>
+        ))}
+      </div>
+
       {input.trim() && !exactExists && (
         <div className="p-3 bg-[#f8f9fa] dark:bg-[#181e24] border border-[#c8ccd1] dark:border-[#3a3d42] rounded-[2px] text-sm">
           يمكنك إنشاء المقالة{' '}
@@ -639,19 +701,23 @@ export const SearchPageView: React.FC<{
       )}
 
       <div className="text-xs text-[#54595d] dark:text-[#a2a9b1] tabular-nums">
-        عرض {results.length} نتيجة
+        عرض {results.length.toLocaleString('en-US')} نتيجة
       </div>
 
       <ul className="divide-y divide-[#eaecf0] dark:divide-[#272c33]">
         {results.map((art) => (
-          <li key={art.slug} className="py-3.5 space-y-1">
-            <button
-              type="button"
-              onClick={() => onNavigate({ view: 'article', slug: art.slug })}
+          <li key={art.slug} className="py-3.5 space-y-1.5">
+            <a
+              href={routeToUrl({ view: 'article', slug: art.slug })}
+              onClick={(e) =>
+                handleSpaLinkClick(e, () =>
+                  onNavigate({ view: 'article', slug: art.slug })
+                )
+              }
               className="wiki-link text-base font-semibold block text-right"
             >
               {art.title}
-            </button>
+            </a>
             <p className="text-sm text-[#202122] dark:text-[#eaecf0] line-clamp-2">
               {art.shortDescription} —{' '}
               {art.leadParagraphs[0]
@@ -659,11 +725,39 @@ export const SearchPageView: React.FC<{
                 .slice(0, 180)}
               ...
             </p>
+            {art.keywords && art.keywords.length > 0 && (
+              <div className="text-[11.5px] text-[#54595d] dark:text-[#a2a9b1] flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                <span className="font-medium text-[#202122] dark:text-[#d6dade]">
+                  كلمات مفتاحية:
+                </span>
+                {art.keywords.slice(0, 6).map((kw, kIdx) => (
+                  <React.Fragment key={kw}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInput(kw);
+                        onNavigate({ view: 'search', query: kw });
+                      }}
+                      className="wiki-link cursor-pointer"
+                    >
+                      {kw}
+                    </button>
+                    {kIdx < Math.min(art.keywords!.length, 6) - 1 && (
+                      <span aria-hidden="true" className="text-[#a2a9b1]">
+                        ·
+                      </span>
+                    )}
+                  </React.Fragment>
+                ))}
+              </div>
+            )}
             <div className="text-xs text-[#54595d] dark:text-[#a2a9b1] flex flex-wrap gap-x-2 tabular-nums">
               <span>
                 {(art.revisions[0]?.sizeBytes || 0).toLocaleString('en-US')}{' '}
                 بايت
               </span>
+              <span aria-hidden="true">·</span>
+              <span>{art.references.length} مصادر</span>
               <span aria-hidden="true">·</span>
               <span>آخر تعديل: {art.lastModified}</span>
               <span aria-hidden="true">·</span>

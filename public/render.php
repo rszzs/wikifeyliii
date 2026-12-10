@@ -181,8 +181,17 @@ $cleanPath = rtrim($parsedPath, '/') ?: '/';
 $queryQ = isset($_GET['q']) ? trim((string) $_GET['q']) : '';
 
 $canonicalUrl = $origin . ($cleanPath === '/' ? '/' : $cleanPath);
-$title = (string) ($seoIndex['defaultTitle'] ?? 'ويكي فيلي – الموسوعة الحرة للكرد الفيليين');
+$siteInfo = is_array($seoIndex['siteInfo'] ?? null) ? $seoIndex['siteInfo'] : [];
+$fullSiteName = (string) ($siteInfo['fullName'] ?? ($seoIndex['defaultTitle'] ?? 'ويكي فيلي – الموسوعة الحرة للكرد الفيليين'));
+$editorialTeam = (string) ($siteInfo['editorialTeam'] ?? 'هيئة تحرير ومحررو موسوعة ويكي فيلي الحرة');
+$licenseUrl = (string) ($siteInfo['licenseUrl'] ?? 'https://creativecommons.org/licenses/by-sa/4.0/deed.ar');
+$defaultKeywords = is_array($siteInfo['coreKeywords'] ?? null)
+    ? $siteInfo['coreKeywords']
+    : ['ويكي فيلي', 'الكرد الفيليون', 'موسوعة الكرد الفيليين', 'الهوية الوطنية العراقية', 'عشائر الكرد الفيليين', 'خانقين', 'مندلي', 'بدرة', 'جصان', 'إيلام', 'بشتكوه', 'اللهجة الفيلية'];
+
+$title = $fullSiteName;
 $description = (string) ($seoIndex['defaultDescription'] ?? '');
+$keywords = $defaultKeywords;
 $ogType = 'website';
 $ogImage = $origin . '/og-wikifeyli.jpg';
 $ogImageAlt = 'سلسلة جبال زاغروس وموطن الكرد الفيليين — موسوعة ويكي فيلي';
@@ -294,6 +303,8 @@ if (str_starts_with($cleanPath, '/wiki/')) {
                             'ogImage' => $decoded['infobox']['image'] ?? null,
                             'imageAlt' => (string) ($decoded['infobox']['imageAlt'] ?? ($decoded['title'] ?? '')),
                             'portals' => is_array($decoded['portals'] ?? null) ? $decoded['portals'] : [],
+                            'categories' => is_array($decoded['categories'] ?? null) ? $decoded['categories'] : [],
+                            'keywords' => is_array($decoded['keywords'] ?? null) ? $decoded['keywords'] : [],
                         ];
                     }
                 }
@@ -321,6 +332,10 @@ if (str_starts_with($cleanPath, '/wiki/')) {
             $ogType = 'article';
             $ogImage = wiki_safe_og_image($matchedArticle['ogImage'] ?? null, $origin);
             $ogImageAlt = (string) ($matchedArticle['imageAlt'] ?? ($artTitle . ' — ' . $siteName));
+            $artKeywords = is_array($matchedArticle['keywords'] ?? null) ? $matchedArticle['keywords'] : [];
+            $keywords = count($artKeywords) > 0
+                ? $artKeywords
+                : array_values(array_unique(array_merge([$artTitle, 'الكرد الفيليون', $siteName], is_array($matchedArticle['categories'] ?? null) ? $matchedArticle['categories'] : [])));
 
             $breadcrumbs = [
                 [
@@ -358,13 +373,21 @@ if (str_starts_with($cleanPath, '/wiki/')) {
                         'url' => $canonicalUrl,
                         'mainEntityOfPage' => ['@type' => 'WebPage', '@id' => $canonicalUrl],
                         'image' => ['@type' => 'ImageObject', 'url' => $ogImage, 'width' => 1200, 'height' => 630],
+                        'keywords' => implode(', ', $keywords),
+                        'isPartOf' => [
+                            '@type' => 'WebSite',
+                            'name' => $fullSiteName,
+                            'alternateName' => (string) ($siteInfo['alternateName'] ?? 'Wiki Feyli'),
+                            'url' => $origin . '/',
+                        ],
                         'publisher' => [
                             '@type' => 'Organization',
-                            'name' => $siteName,
+                            'name' => $fullSiteName,
                             'url' => $origin . '/',
                             'logo' => ['@type' => 'ImageObject', 'url' => $faviconLogo, 'width' => 192, 'height' => 192],
                         ],
-                        'author' => ['@type' => 'Organization', 'name' => 'محررو ويكي فيلي'],
+                        'author' => ['@type' => 'Organization', 'name' => $editorialTeam],
+                        'license' => $licenseUrl,
                         'isAccessibleForFree' => true,
                     ],
                     [
@@ -379,33 +402,41 @@ if (str_starts_with($cleanPath, '/wiki/')) {
 
 $safeTitle = wiki_esc($title);
 $safeDesc = wiki_esc($description);
+$safeKeywords = wiki_esc(implode(', ', $keywords));
 $safeUrl = wiki_esc($canonicalUrl);
 $safeImg = wiki_esc($ogImage);
 $safeImgAlt = wiki_esc($ogImageAlt);
-$safeSite = wiki_esc($siteName);
+$safeSite = wiki_esc($fullSiteName);
+$safeAuthor = wiki_esc($editorialTeam);
 $safeOrigin = wiki_esc($origin);
 $safeRobots = wiki_esc($robots);
 $safeJsonLd = json_encode($jsonLd, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP);
+
+$articleTagsHtml = '';
+if ($ogType === 'article') {
+    foreach (array_slice($keywords, 0, 8) as $kw) {
+        $articleTagsHtml .= "\n    <meta property=\"article:tag\" content=\"" . wiki_esc((string) $kw) . '" />';
+    }
+}
 
 $headBlock = <<<HTML
 <!-- WIKI_SEO_HEAD_START -->
     <title>{$safeTitle}</title>
     <meta name="description" content="{$safeDesc}" />
-    <meta name="keywords" content="ويكي فيلي, الكرد الفيليون, موسوعة الكرد الفيليين, عشائر الكرد الفيليين, خانقين, مندلي, بدرة, جصان, إيلام, بشتكوه, اللهجة الفيلية, الهورة, تاريخ الكرد الفيليين" />
+    <meta name="keywords" content="{$safeKeywords}" />
     <meta name="robots" content="{$safeRobots}" />
-    <meta name="author" content="محررو ويكي فيلي" />
+    <meta name="author" content="{$safeAuthor}" />
     <meta name="application-name" content="{$safeSite}" />
     <meta name="apple-mobile-web-app-title" content="{$safeSite}" />
     <meta name="theme-color" content="#ffffff" />
     <link rel="canonical" href="{$safeUrl}" />
-    <link rel="sitemap" type="application/xml" title="Sitemap" href="{$safeOrigin}/sitemap.xml" />
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="{$safeOrigin}/sitemap.xml" />{$articleTagsHtml}
 
     <link rel="icon" href="{$safeOrigin}/favicon.ico" sizes="any" />
     <link rel="shortcut icon" href="{$safeOrigin}/favicon.ico" />
     <link rel="icon" type="image/png" sizes="32x32" href="{$safeOrigin}/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="{$safeOrigin}/favicon-16x16.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="{$safeOrigin}/favicon-192x192.png" />
-    <link rel="icon" type="image/svg+xml" href="{$safeOrigin}/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="{$safeOrigin}/apple-touch-icon.png" />
     <link rel="manifest" href="{$safeOrigin}/site.webmanifest" />
 

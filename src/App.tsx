@@ -57,11 +57,11 @@ import {
 } from './components/SpecialPages';
 
 const STORAGE_KEYS = {
-  ARTICLES: 'wikifeyli_v6_articles',
-  CHANGES: 'wikifeyli_v6_changes',
-  ACCOUNTS: 'wikifeyli_v6_accounts',
-  SESSION: 'wikifeyli_v6_session',
-  APPEARANCE: 'wikifeyli_v6_appearance',
+  ARTICLES: 'wikifeyli_v10_articles',
+  CHANGES: 'wikifeyli_v10_changes',
+  ACCOUNTS: 'wikifeyli_v10_accounts',
+  SESSION: 'wikifeyli_v10_session',
+  APPEARANCE: 'wikifeyli_v10_appearance',
 };
 
 function formatArabicTimestamp(): string {

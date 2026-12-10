@@ -8,6 +8,25 @@ import { articleToWikitext, estimateBytes } from '../utils/wikiParser';
 import { EXPANDED_FEYLI_ARTICLES } from './wikiExpandedArticles';
 import { WEB_TRIBES_AND_PLACES_ARTICLES } from './wikiWebTribesAndPlaces';
 import { WEB_FIGURES_HISTORY_HERITAGE_ARTICLES } from './wikiWebFiguresHistoryHeritage';
+import { WEB_BATCH2_TRIBES_PLACES_ARTICLES } from './wikiWebBatch2TribesPlaces';
+import { WEB_BATCH2_FIGURES_ARTICLES } from './wikiWebBatch2Figures';
+import { WEB_BATCH2_HISTORY_ECONOMY_ARTICLES } from './wikiWebBatch2HistoryEconomy';
+import { WEB_BATCH2_LANGUAGE_HERITAGE_ARTICLES } from './wikiWebBatch2LanguageHeritage';
+import { WEB_BATCH3_TRIBES_GEOGRAPHY_ARTICLES } from './wikiWebBatch3TribesGeography';
+import { WEB_BATCH3_HISTORY_POLITICS_ARTICLES } from './wikiWebBatch3HistoryPolitics';
+import { WEB_BATCH3_FIGURES_ARTS_ARTICLES } from './wikiWebBatch3FiguresArts';
+import { WEB_BATCH3_LANGUAGE_LITERATURE_ARTICLES } from './wikiWebBatch3LanguageLiterature';
+import { WEB_BATCH3_HERITAGE_ECONOMY_ARTICLES } from './wikiWebBatch3HeritageEconomy';
+import { WEB_BATCH4_IDENTITY_CONSTITUTIONAL_ARTICLES } from './wikiWebBatch4IdentityConstitutional';
+import { WEB_BATCH4_IDENTITY_HISTORY_PATRIOTISM_ARTICLES } from './wikiWebBatch4IdentityHistoryPatriotism';
+import { WEB_BATCH4_IDENTITY_CULTURE_CIVIC_ARTICLES } from './wikiWebBatch4IdentityCultureCivic';
+import { WEB_BATCH5_HISTORY_GEOGRAPHY_ARTICLES } from './wikiWebBatch5HistoryGeography';
+import { WEB_BATCH5_REGIONS_ECOSYSTEMS_ARTICLES } from './wikiWebBatch5RegionsEcosystems';
+import { WEB_BATCH5_LANGUAGE_LITERATURE_ARTICLES } from './wikiWebBatch5LanguageLiterature';
+import { WEB_BATCH5_HERITAGE_ARTS_CULTURE_ARTICLES } from './wikiWebBatch5HeritageArtsCulture';
+import { WEB_BATCH5_ECONOMY_SOCIETY_LAW_ARTICLES } from './wikiWebBatch5EconomySocietyLaw';
+import { WEB_BATCH5_CIVILIZATION_SPORTS_ARTICLES } from './wikiWebBatch5CivilizationSports';
+import { enrichAllArticles } from './wikiArticleEnricher';
 
 export const IMG_ZAGROS =
   '/src/assets/images/zagros_ilam_mountains_1796216976487.jpg';
@@ -168,13 +187,14 @@ export const WIKI_PORTALS: WikiPortal[] = [
     featuredArticleSlug: 'مأساة_التهجير_القسري_للكرد_الفيليين',
     categories: [
       'المجتمع والوثائق',
+      'الهوية الوطنية والمواطنة',
       'الذاكرة والوثائق التاريخية',
       'مشاريع المعرفة الحرة',
     ],
     highlights: [
+      'ملف [[الهوية الوطنية العراقية الجامعة]] و[[المواطنة المتساوية في الفكر الدستوري العراقي]].',
       'توثيق القرارات القضائية والبرلمانية في [[مأساة التهجير القسري للكرد الفيليين]].',
       'أهداف ومنهجية موسوعة [[ويكي فيلي]] الحرة في التوثيق المحايد الموثّق بالمصادر.',
-      'المراكز الثقافية والمنتديات الشبابية الفيلية في العراق والمهجر.',
     ],
   },
 ];
@@ -239,8 +259,12 @@ export const WIKI_CATEGORIES: WikiCategory[] = [
   },
   {
     name: 'المجتمع والوثائق',
-    description: 'تصنيف للقضايا المدنية والوثائق القانونية والمؤسسات الثقافية.',
-    subcategories: ['الذاكرة والوثائق التاريخية', 'مشاريع المعرفة الحرة'],
+    description: 'تصنيف للقضايا المدنية والهوية الوطنية والوثائق القانونية والمؤسسات الثقافية.',
+    subcategories: [
+      'الهوية الوطنية والمواطنة',
+      'الذاكرة والوثائق التاريخية',
+      'مشاريع المعرفة الحرة',
+    ],
     portalName: 'المجتمع والوثائق',
   },
   // Subcategories
@@ -362,6 +386,13 @@ export const WIKI_CATEGORIES: WikiCategory[] = [
     parentCategory: 'الشخصيات والأعلام',
     subcategories: [],
     portalName: 'الشخصيات والأعلام',
+  },
+  {
+    name: 'الهوية الوطنية والمواطنة',
+    description: 'مقالات ووثائق متخصصة بالهوية الوطنية العراقية الجامعة، المواطنة الدستورية، التعايش السلمي، والمشتركات الحضارية والثقافية بين مكونات العراق والكرد الفيليين.',
+    parentCategory: 'المجتمع والوثائق',
+    subcategories: [],
+    portalName: 'المجتمع والوثائق',
   },
 ];
 
@@ -1854,12 +1885,30 @@ const RAW_ARTICLES: Omit<WikiArticle, 'revisions'>[] = [
   },
 ];
 
-export const INITIAL_ARTICLES: WikiArticle[] = [
+export const INITIAL_ARTICLES: WikiArticle[] = enrichAllArticles([
   ...RAW_ARTICLES,
   ...EXPANDED_FEYLI_ARTICLES,
   ...WEB_TRIBES_AND_PLACES_ARTICLES,
   ...WEB_FIGURES_HISTORY_HERITAGE_ARTICLES,
-].map(buildInitialRevisions);
+  ...WEB_BATCH2_TRIBES_PLACES_ARTICLES,
+  ...WEB_BATCH2_FIGURES_ARTICLES,
+  ...WEB_BATCH2_HISTORY_ECONOMY_ARTICLES,
+  ...WEB_BATCH2_LANGUAGE_HERITAGE_ARTICLES,
+  ...WEB_BATCH3_TRIBES_GEOGRAPHY_ARTICLES,
+  ...WEB_BATCH3_HISTORY_POLITICS_ARTICLES,
+  ...WEB_BATCH3_FIGURES_ARTS_ARTICLES,
+  ...WEB_BATCH3_LANGUAGE_LITERATURE_ARTICLES,
+  ...WEB_BATCH3_HERITAGE_ECONOMY_ARTICLES,
+  ...WEB_BATCH4_IDENTITY_CONSTITUTIONAL_ARTICLES,
+  ...WEB_BATCH4_IDENTITY_HISTORY_PATRIOTISM_ARTICLES,
+  ...WEB_BATCH4_IDENTITY_CULTURE_CIVIC_ARTICLES,
+  ...WEB_BATCH5_HISTORY_GEOGRAPHY_ARTICLES,
+  ...WEB_BATCH5_REGIONS_ECOSYSTEMS_ARTICLES,
+  ...WEB_BATCH5_LANGUAGE_LITERATURE_ARTICLES,
+  ...WEB_BATCH5_HERITAGE_ARTS_CULTURE_ARTICLES,
+  ...WEB_BATCH5_ECONOMY_SOCIETY_LAW_ARTICLES,
+  ...WEB_BATCH5_CIVILIZATION_SPORTS_ARTICLES,
+]).map(buildInitialRevisions);
 
 export const INITIAL_RECENT_CHANGES: RecentChangeEntry[] = INITIAL_ARTICLES.slice(
   0,

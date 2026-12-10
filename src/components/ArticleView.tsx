@@ -27,6 +27,7 @@ import {
   resolveOptimizedOgImage,
   routeToUrl,
 } from '../utils/seoManager';
+import { WIKI_SITE_INFO } from '../data/wikiSiteMeta';
 
 interface ArticleViewProps {
   article: WikiArticle;
@@ -72,6 +73,7 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [copiedCite, setCopiedCite] = useState(false);
   const [copiedShareUrl, setCopiedShareUrl] = useState(false);
+  const [copiedPermalink, setCopiedPermalink] = useState(false);
   const [navboxCollapsed, setNavboxCollapsed] = useState(false);
 
   // Reference Hover Popover state
@@ -688,6 +690,25 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
                       ↑
                     </button>
                     <span>{ref.text}</span>
+                    {ref.publisher && (
+                      <span className="text-[#54595d] dark:text-[#a2a9b1]">
+                        {' '}— {ref.publisher}
+                        {ref.year ? ` (${ref.year})` : ''}
+                      </span>
+                    )}
+                    {ref.url && /^https?:\/\//i.test(ref.url) && (
+                      <>
+                        {' '}
+                        <a
+                          href={ref.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="wiki-link text-xs break-all"
+                        >
+                          [المصدر الإلكتروني ↗]
+                        </a>
+                      </>
+                    )}
                   </li>
                 ))}
               </ol>
@@ -796,6 +817,122 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
               </React.Fragment>
             ))}
           </div>
+
+          {/* Searchable Keywords Bar */}
+          {article.keywords && article.keywords.length > 0 && (
+            <div className="mt-3 px-3.5 py-2.5 bg-[#f8f9fa] dark:bg-[#181e24] border border-[#c8ccd1] dark:border-[#3a3d42] rounded-[2px] text-[13px] flex flex-wrap items-center gap-x-2 gap-y-1.5">
+              <span className="font-semibold text-[#202122] dark:text-[#eaecf0] ml-1">
+                كلمات مفتاحية للبحث:
+              </span>
+              {article.keywords.map((kw, idx) => (
+                <React.Fragment key={kw}>
+                  <a
+                    href={routeToUrl({ view: 'search', query: kw })}
+                    onClick={(e) =>
+                      handleSpaLinkClick(e, () =>
+                        onNavigate({ view: 'search', query: kw })
+                      )
+                    }
+                    className="wiki-link hover:underline"
+                    title={`ابحث عن «${kw}» في ${WIKI_SITE_INFO.siteName}`}
+                  >
+                    {kw}
+                  </a>
+                  {idx < article.keywords!.length - 1 && (
+                    <span
+                      aria-hidden="true"
+                      className="text-[#a2a9b1] dark:text-[#54595d]"
+                    >
+                      ·
+                    </span>
+                  )}
+                </React.Fragment>
+              ))}
+            </div>
+          )}
+
+          {/* Site Name & Publisher Information Box */}
+          <aside
+            aria-label="معلومات الموقع والناشر"
+            className="mt-4 px-4 py-3 bg-[#f8f9fa] dark:bg-[#14191f] border border-[#c8ccd1] dark:border-[#3a3d42] rounded-[2px] text-[12.5px] text-[#54595d] dark:text-[#a2a9b1] space-y-2"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#eaecf0] dark:border-[#272c33]">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <a
+                  href={routeToUrl({ view: 'main' })}
+                  onClick={(e) =>
+                    handleSpaLinkClick(e, () => onNavigate({ view: 'main' }))
+                  }
+                  className="font-wiki-serif text-sm font-bold text-[#202122] dark:text-[#eaecf0] hover:text-[#3366cc] dark:hover:text-[#6b9eff]"
+                >
+                  {WIKI_SITE_INFO.fullName}
+                </a>
+                <span className="text-[11px] text-[#72777d] dark:text-[#8c9299]">
+                  ({WIKI_SITE_INFO.alternateName})
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const fullLink = `${window.location.origin}${routeToUrl({
+                    view: 'article',
+                    slug: article.slug,
+                  })}`;
+                  navigator.clipboard?.writeText(fullLink).catch(() => {});
+                  setCopiedPermalink(true);
+                  setTimeout(() => setCopiedPermalink(false), 2000);
+                }}
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 text-[11.5px] text-[#3366cc] dark:text-[#6b9eff] bg-white dark:bg-[#181e24] border border-[#c8ccd1] dark:border-[#3a3d42] rounded-[2px] hover:bg-[#eaecf0] dark:hover:bg-[#20272e] cursor-pointer"
+              >
+                {copiedPermalink ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-[#14866d]" />
+                    <span>تم نسخ رابط المقالة</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>نسخ الرابط الدائم</span>
+                  </>
+                )}
+              </button>
+            </div>
+            <p className="leading-relaxed text-[#202122] dark:text-[#d6dade]">
+              {WIKI_SITE_INFO.description}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-1 pt-1 text-[12px]">
+              <div>
+                <span className="font-semibold text-[#202122] dark:text-[#eaecf0]">
+                  الناشر والتحرير:{' '}
+                </span>
+                <span>{WIKI_SITE_INFO.editorialTeam}</span>
+              </div>
+              <div>
+                <span className="font-semibold text-[#202122] dark:text-[#eaecf0]">
+                  اللغة والترخيص:{' '}
+                </span>
+                <a
+                  href={WIKI_SITE_INFO.licenseUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="wiki-link"
+                >
+                  CC BY-SA 4.0
+                </a>
+                <span> · العربية</span>
+              </div>
+              <div className="tabular-nums">
+                <span className="font-semibold text-[#202122] dark:text-[#eaecf0]">
+                  توثيق المقالة:{' '}
+                </span>
+                <span>
+                  {article.references.length} مصادر ·{' '}
+                  {article.keywords?.length || 0} كلمة مفتاحية · آخر تعديل:{' '}
+                  {article.lastModified}
+                </span>
+              </div>
+            </div>
+          </aside>
         </div>
       )}
 
