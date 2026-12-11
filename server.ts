@@ -91,6 +91,47 @@ for (const cat of seoIndex.categories) {
   categoryByName.set(cat.name, cat);
 }
 
+function parseRequestCookies(
+  cookieHeader: string | undefined
+): Record<string, string> {
+  const result: Record<string, string> = {};
+  if (!cookieHeader) return result;
+  for (const part of cookieHeader.split(';')) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx === -1) continue;
+    const key = part.slice(0, eqIdx).trim();
+    const rawVal = part.slice(eqIdx + 1).trim();
+    if (!key) continue;
+    try {
+      result[key] = decodeURIComponent(rawVal);
+    } catch {
+      result[key] = rawVal;
+    }
+  }
+  return result;
+}
+
+function applyCookieThemeToHtml(
+  html: string,
+  cookieHeader: string | undefined
+): string {
+  const cookies = parseRequestCookies(cookieHeader);
+  const rawAppearance = cookies['wf_appearance'];
+  if (!rawAppearance) return html;
+  try {
+    const parsed = JSON.parse(rawAppearance) as { colorMode?: string };
+    if (parsed && parsed.colorMode === 'dark') {
+      return html.replace(
+        '<html lang="ar" dir="rtl">',
+        '<html lang="ar" dir="rtl" class="dark">'
+      );
+    }
+  } catch {
+    // ignore malformed cookie JSON
+  }
+  return html;
+}
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -670,8 +711,8 @@ function buildSeoHeadHtml(meta: PageMeta, origin: string): string {
     <link rel="sitemap" type="application/xml" title="Sitemap" href="${safeOrigin}/sitemap.xml" />${articleTagsHtml}
 
     <!-- Brand Favicons & Mini-Icons for WhatsApp, Telegram, Browsers & Mobile -->
-    <link rel="icon" href="${safeOrigin}/favicon.ico" sizes="any" />
-    <link rel="shortcut icon" href="${safeOrigin}/favicon.ico" />
+    <link rel="icon" type="image/x-icon" sizes="16x16" href="${safeOrigin}/favicon.ico" />
+    <link rel="shortcut icon" type="image/x-icon" href="${safeOrigin}/favicon.ico" />
     <link rel="icon" type="image/png" sizes="32x32" href="${safeOrigin}/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="${safeOrigin}/favicon-16x16.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="${safeOrigin}/favicon-192x192.png" />
@@ -857,11 +898,15 @@ async function startServer(): Promise<void> {
           path.resolve(__dirname, 'index.html'),
           'utf8'
         );
-        const seoHtml = injectSeoIntoHtml(rawHtml, meta, origin);
+        const seoHtml = applyCookieThemeToHtml(
+          injectSeoIntoHtml(rawHtml, meta, origin),
+          req.headers.cookie
+        );
         const transformed = await vite.transformIndexHtml(url, seoHtml);
 
         const headers: Record<string, string> = {
           'Content-Type': 'text/html; charset=utf-8',
+          Vary: 'Cookie',
         };
         if (meta.xRobotsTag) {
           headers['X-Robots-Tag'] = meta.xRobotsTag;
@@ -895,9 +940,13 @@ async function startServer(): Promise<void> {
         parsedUrl.searchParams,
         origin
       );
-      const finalHtml = injectSeoIntoHtml(distHtmlTemplate, meta, origin);
+      const finalHtml = applyCookieThemeToHtml(
+        injectSeoIntoHtml(distHtmlTemplate, meta, origin),
+        req.headers.cookie
+      );
       const headers: Record<string, string> = {
         'Content-Type': 'text/html; charset=utf-8',
+        Vary: 'Cookie',
         'Cache-Control':
           meta.statusCode === 200 ? 'public, max-age=300' : 'no-cache',
       };

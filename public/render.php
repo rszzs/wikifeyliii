@@ -630,8 +630,8 @@ $headBlock = <<<HTML
     <link rel="canonical" href="{$safeUrl}" />
     <link rel="sitemap" type="application/xml" title="Sitemap" href="{$safeOrigin}/sitemap.xml" />{$articleTagsHtml}
 
-    <link rel="icon" href="{$safeOrigin}/favicon.ico" sizes="any" />
-    <link rel="shortcut icon" href="{$safeOrigin}/favicon.ico" />
+    <link rel="icon" type="image/x-icon" sizes="16x16" href="{$safeOrigin}/favicon.ico" />
+    <link rel="shortcut icon" type="image/x-icon" href="{$safeOrigin}/favicon.ico" />
     <link rel="icon" type="image/png" sizes="32x32" href="{$safeOrigin}/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="{$safeOrigin}/favicon-16x16.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="{$safeOrigin}/favicon-192x192.png" />

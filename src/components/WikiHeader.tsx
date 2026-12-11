@@ -18,6 +18,7 @@ import { handleSpaLinkClick, routeToUrl } from '../utils/seoManager';
 interface WikiHeaderProps {
   articles: WikiArticle[];
   currentUser: WikiUserAccount | null;
+  mainMenuOpen?: boolean;
   onNavigate: (route: WikiRoute) => void;
   onToggleMainMenu: () => void;
   onToggleAppearanceDrawer: () => void;
@@ -143,6 +144,7 @@ export const WikipediaGlobeLogo: React.FC<{ className?: string }> = ({
 export const WikiHeader: React.FC<WikiHeaderProps> = ({
   articles,
   currentUser,
+  mainMenuOpen = false,
   onNavigate,
   onToggleMainMenu,
   onToggleAppearanceDrawer,
@@ -261,8 +263,14 @@ export const WikiHeader: React.FC<WikiHeaderProps> = ({
             type="button"
             onClick={onToggleMainMenu}
             aria-label="القائمة الرئيسية"
+            aria-expanded={mainMenuOpen}
+            aria-controls="wiki-main-side-drawer"
             title="القائمة الرئيسية"
-            className="w-10 h-10 flex items-center justify-center rounded text-[#202122] dark:text-[#eaecf0] hover:bg-[#eaecf0] dark:hover:bg-[#20272e] transition-colors cursor-pointer"
+            className={`w-10 h-10 flex items-center justify-center rounded transition-colors cursor-pointer ${
+              mainMenuOpen
+                ? 'bg-[#eaecf0] dark:bg-[#20272e] text-[#3366cc] dark:text-[#6b9eff]'
+                : 'text-[#202122] dark:text-[#eaecf0] hover:bg-[#eaecf0] dark:hover:bg-[#20272e]'
+            }`}
           >
             <Menu className="w-5 h-5" />
           </button>
@@ -276,7 +284,7 @@ export const WikiHeader: React.FC<WikiHeaderProps> = ({
           >
             <WikipediaGlobeLogo className="w-10 h-10 sm:w-11 sm:h-11 shrink-0" />
             <div className="flex flex-col leading-tight">
-              <span className="font-wiki-serif text-[1.35rem] sm:text-[1.5rem] font-bold tracking-tight text-[#202122] dark:text-[#eaecf0] whitespace-nowrap h-[30px] w-[83.438px] pr-[0px] pl-[6px] pt-[-3px] pb-[-2px] mr-[-7px] ml-[-4px] mt-[-2px] mb-[2px]">
+              <span className="font-wiki-serif text-[1.35rem] sm:text-[1.5rem] font-bold tracking-tight text-[#202122] dark:text-[#eaecf0] whitespace-nowrap h-[34px] w-[83.4375px] border-0 rounded-none pr-[0px] pl-[6px] pt-[-3px] pb-[-2px] mr-[-7px] ml-[-4px] mt-[-2px] mb-[2px]">
                 ويكي فيلي
               </span>
               <span className="text-[11px] text-[#54595d] dark:text-[#a2a9b1] whitespace-nowrap -mt-0.5 w-[110.438px] font-normal no-underline leading-[10.75px]">

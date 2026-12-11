@@ -9,6 +9,7 @@ import {
   WikiRoute,
   WikiUserAccount,
 } from '../types/wiki';
+import { CookieConsentPreferences } from '../utils/cookieManager';
 import { InlineWikiText } from '../utils/wikiParser';
 import { handleSpaLinkClick, routeToUrl } from '../utils/seoManager';
 import { VisualArticleTemplateEditor } from './VisualArticleTemplateEditor';
@@ -1265,7 +1266,16 @@ export const PreferencesView: React.FC<{
   appearance: AppearanceSettings;
   onChangeAppearance: (next: AppearanceSettings) => void;
   onNavigate: (route: WikiRoute) => void;
-}> = ({ currentUser, appearance, onChangeAppearance, onNavigate }) => (
+  cookieConsent?: CookieConsentPreferences | null;
+  onOpenCookieSettings?: () => void;
+}> = ({
+  currentUser,
+  appearance,
+  onChangeAppearance,
+  onNavigate,
+  cookieConsent,
+  onOpenCookieSettings,
+}) => (
   <div className="space-y-5 max-w-2xl">
     <header className="pb-1.5 border-b border-[#a2a9b1] dark:border-[#3a3d42]">
       <h1 className="font-wiki-serif text-[1.9rem]">التفضيلات</h1>
@@ -1354,6 +1364,39 @@ export const PreferencesView: React.FC<{
             <option value="dark">داكن</option>
           </select>
         </div>
+      </div>
+    </section>
+
+    <section className="p-4 bg-[#f8f9fa] dark:bg-[#181e24] border border-[#c8ccd1] dark:border-[#3a3d42] rounded-[2px] space-y-3 text-sm">
+      <h2 className="font-bold pb-1.5 border-b border-[#eaecf0] dark:border-[#272c33]">
+        ملفات تعريف الارتباط (Cookies) والخصوصية
+      </h2>
+      <p className="text-xs text-[#54595d] dark:text-[#a2a9b1] leading-relaxed">
+        يعتمد موقع ويكي فيلي على ملفات تعريف الارتباط لحفظ جلسة الدخول، وتفضيلات
+        المظهر، وسجل آخر المقالات التي قرأتها.
+      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="text-[#54595d] dark:text-[#a2a9b1]">
+          الحالة الحالية:{' '}
+          <strong className="text-[#202122] dark:text-[#eaecf0]">
+            {!cookieConsent
+              ? 'بانتظار اختيارك'
+              : cookieConsent.preferences && cookieConsent.history
+              ? 'جميع ملفات تعريف الارتباط مفعّلة'
+              : cookieConsent.preferences || cookieConsent.history
+              ? 'إعدادات مخصصة'
+              : 'الملفات الأساسية فقط'}
+          </strong>
+        </div>
+        {onOpenCookieSettings && (
+          <button
+            type="button"
+            onClick={onOpenCookieSettings}
+            className="px-3 py-1.5 text-xs font-semibold bg-[#3366cc] hover:bg-[#2a54a8] text-white rounded-[2px] cursor-pointer"
+          >
+            إدارة ملفات تعريف الارتباط
+          </button>
+        )}
       </div>
     </section>
   </div>

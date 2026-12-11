@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 import {
   AppearanceSettings,
   WikiArticle,
   WikiRoute,
 } from '../types/wiki';
+import { WIKI_PORTALS } from '../data/wikiData';
+import { SideMenuCalendarWidget } from './WikiCalendarWidget';
+import { RecentArticleCookieEntry } from '../utils/cookieManager';
 
 interface MainNavLinksProps {
   onNavigate: (route: WikiRoute) => void;
@@ -140,24 +143,14 @@ export const MainNavContent: React.FC<MainNavLinksProps> = ({
           أبواب وبوابات ويكي فيلي
         </div>
         <ul className="space-y-1.5">
-          {[
-            'التاريخ والجذور',
-            'العشائر والقبائل',
-            'الشخصيات والأعلام',
-            'الجغرافيا والمدن',
-            'اللغة واللهجة الفيلية',
-            'الثقافة والتراث',
-            'الفنون والموسيقى والأدب',
-            'الاقتصاد والتجارة',
-            'المجتمع والوثائق',
-          ].map((portal) => (
-            <li key={portal}>
+          {WIKI_PORTALS.map((portal) => (
+            <li key={portal.name}>
               <button
                 type="button"
-                onClick={() => go({ view: 'portal', name: portal })}
+                onClick={() => go({ view: 'portal', name: portal.name })}
                 className="wiki-link block w-full text-right py-0.5"
               >
-                {portal}
+                {portal.name}
               </button>
             </li>
           ))}
@@ -172,6 +165,7 @@ interface MainMenuDrawerProps {
   onClose: () => void;
   onNavigate: (route: WikiRoute) => void;
   onRandomArticle: () => void;
+  recentArticles?: RecentArticleCookieEntry[];
 }
 
 export const MainMenuDrawer: React.FC<MainMenuDrawerProps> = ({
@@ -179,17 +173,35 @@ export const MainMenuDrawer: React.FC<MainMenuDrawerProps> = ({
   onClose,
   onNavigate,
   onRandomArticle,
+  recentArticles = [],
 }) => {
-  if (!open) return null;
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [open, onClose]);
 
   return (
-    <div className="wiki-no-print fixed inset-0 z-50 flex">
+    <div
+      id="wiki-main-side-drawer"
+      aria-hidden={!open}
+      className={`wiki-no-print fixed inset-0 z-50 flex transition-opacity duration-200 ${
+        open ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+      }`}
+    >
       <div
         className="fixed inset-0 bg-black/35"
         onClick={onClose}
         aria-hidden="true"
       />
-      <aside className="relative z-10 w-64 max-w-[82vw] h-full bg-white dark:bg-[#101418] border-l border-[#a2a9b1] dark:border-[#3a3d42] shadow-lg overflow-y-auto p-4">
+      <aside
+        className={`relative z-10 w-72 max-w-[85vw] h-full bg-white dark:bg-[#101418] border-l border-[#a2a9b1] dark:border-[#3a3d42] shadow-lg overflow-y-auto p-4 transition-transform duration-200 ease-out ${
+          open ? 'translate-x-0' : 'translate-x-full'
+        }`}
+      >
         <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#eaecf0] dark:border-[#272c33]">
           <span className="text-sm font-bold text-[#202122] dark:text-[#eaecf0]">
             القائمة الرئيسية
@@ -203,11 +215,35 @@ export const MainMenuDrawer: React.FC<MainMenuDrawerProps> = ({
             <X className="w-4 h-4" />
           </button>
         </div>
+        <SideMenuCalendarWidget />
         <MainNavContent
           onNavigate={onNavigate}
           onRandomArticle={onRandomArticle}
           onClose={onClose}
         />
+        {recentArticles.length > 0 && (
+          <div className="mt-5 pt-4 border-t border-[#eaecf0] dark:border-[#272c33] text-[13px]">
+            <div className="pb-1.5 mb-2 border-b border-[#eaecf0] dark:border-[#272c33] text-xs font-semibold text-[#54595d] dark:text-[#a2a9b1]">
+              آخر المقالات المقروءة
+            </div>
+            <ul className="space-y-1.5">
+              {recentArticles.map((item) => (
+                <li key={item.slug}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onNavigate({ view: 'article', slug: item.slug });
+                      onClose();
+                    }}
+                    className="wiki-link block w-full text-right py-0.5 truncate"
+                  >
+                    {item.title}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </aside>
     </div>
   );

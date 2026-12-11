@@ -37,8 +37,23 @@ import {
   AppearancePanelContent,
   ArticleTocSidebar,
   MainMenuDrawer,
-  MainNavContent,
 } from './components/WikiSidebars';
+import { CookieConsentBanner } from './components/CookieConsentBanner';
+import {
+  CookieConsentPreferences,
+  RecentArticleCookieEntry,
+  clearNonEssentialCookies,
+  getAppearanceCookie,
+  getCookieConsent,
+  getRecentArticlesCookie,
+  getSessionUserCookie,
+  getUiStateCookie,
+  recordRecentArticleCookie,
+  saveCookieConsent,
+  setAppearanceCookie,
+  setSessionUserCookie,
+  setUiStateCookie,
+} from './utils/cookieManager';
 import { MainPageView } from './components/MainPageView';
 import { ArticleView } from './components/ArticleView';
 import { AuthPages } from './components/AuthPages';
@@ -57,7 +72,7 @@ import {
 } from './components/SpecialPages';
 
 const STORAGE_KEYS = {
-  ARTICLES: 'wikifeyli_v12_articles',
+  ARTICLES: 'wikifeyli_v13_articles',
   CHANGES: 'wikifeyli_v12_changes',
   ACCOUNTS: 'wikifeyli_v11_accounts',
   SESSION: 'wikifeyli_v11_session',
@@ -120,24 +135,38 @@ export default function App() {
       },
     ])
   );
-  const [activeUsername, setActiveUsername] = useState<string | null>(() =>
-    loadJson<string | null>(STORAGE_KEYS.SESSION, null)
+  const [cookieConsent, setCookieConsent] =
+    useState<CookieConsentPreferences | null>(() => getCookieConsent());
+  const [cookieSettingsOpen, setCookieSettingsOpen] = useState(false);
+
+  const [activeUsername, setActiveUsername] = useState<string | null>(
+    () =>
+      getSessionUserCookie() ?? loadJson<string | null>(STORAGE_KEYS.SESSION, null)
   );
-  const [appearance, setAppearance] = useState<AppearanceSettings>(() =>
-    loadJson<AppearanceSettings>(STORAGE_KEYS.APPEARANCE, {
+  const [appearance, setAppearance] = useState<AppearanceSettings>(() => {
+    const fromCookie = getAppearanceCookie();
+    if (fromCookie) return fromCookie;
+    return loadJson<AppearanceSettings>(STORAGE_KEYS.APPEARANCE, {
       textSize: 'standard',
       width: 'standard',
       colorMode: 'light',
-    })
-  );
+    });
+  });
 
   const [route, setRoute] = useState<WikiRoute>(() =>
     urlToRoute(window.location.pathname, window.location.search)
   );
   const [mainMenuOpen, setMainMenuOpen] = useState(false);
   const [appearanceDrawerOpen, setAppearanceDrawerOpen] = useState(false);
-  const [appearancePinned, setAppearancePinned] = useState(true);
-  const [tocHidden, setTocHidden] = useState(false);
+  const [appearancePinned, setAppearancePinned] = useState<boolean>(
+    () => getUiStateCookie()?.appearancePinned ?? true
+  );
+  const [tocHidden, setTocHidden] = useState<boolean>(
+    () => getUiStateCookie()?.tocHidden ?? false
+  );
+  const [recentArticles, setRecentArticles] = useState<
+    RecentArticleCookieEntry[]
+  >(() => getRecentArticlesCookie());
   const [activeSectionId, setActiveSectionId] = useState('top');
 
   // Auto-detect Hostinger PHP/MySQL backend on mount and hydrate shared encyclopedia state
@@ -209,6 +238,7 @@ export default function App() {
   }, [accounts, storageMode]);
 
   useEffect(() => {
+    setSessionUserCookie(activeUsername);
     if (storageMode !== 'local') return;
     try {
       localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(activeUsername));
@@ -218,12 +248,20 @@ export default function App() {
   }, [activeUsername, storageMode]);
 
   useEffect(() => {
+    setAppearanceCookie(appearance, Boolean(cookieConsent?.preferences));
     try {
       localStorage.setItem(STORAGE_KEYS.APPEARANCE, JSON.stringify(appearance));
     } catch {
       // ignore
     }
-  }, [appearance]);
+  }, [appearance, cookieConsent]);
+
+  useEffect(() => {
+    setUiStateCookie(
+      { appearancePinned, tocHidden },
+      Boolean(cookieConsent?.preferences)
+    );
+  }, [appearancePinned, tocHidden, cookieConsent]);
 
   // Apply Dark Mode to documentElement cleanly
   useEffect(() => {
@@ -277,6 +315,16 @@ export default function App() {
       totalArticles: articles.length,
     });
   }, [route, activeArticle, articles.length]);
+
+  // Persist recently read articles in browser cookie when history cookies are enabled
+  useEffect(() => {
+    if (!activeArticle || !cookieConsent?.history) return;
+    const updated = recordRecentArticleCookie(
+      { slug: activeArticle.slug, title: activeArticle.title },
+      true
+    );
+    setRecentArticles(updated);
+  }, [activeArticle?.slug, cookieConsent?.history]);
 
   // Scroll spy for Article TOC
   useEffect(() => {
@@ -704,6 +752,7 @@ export default function App() {
       <WikiHeader
         articles={articles}
         currentUser={currentUser}
+        mainMenuOpen={mainMenuOpen}
         onNavigate={navigate}
         onToggleMainMenu={() => setMainMenuOpen((o) => !o)}
         onToggleAppearanceDrawer={() => setAppearanceDrawerOpen((o) => !o)}
@@ -724,6 +773,7 @@ export default function App() {
         onClose={() => setMainMenuOpen(false)}
         onNavigate={navigate}
         onRandomArticle={handleRandomArticle}
+        recentArticles={recentArticles}
       />
 
       {/* Mobile/Tablet Appearance Slide-over Drawer */}
@@ -757,9 +807,9 @@ export default function App() {
       <div
         className={`flex-1 w-full ${containerMaxClass} mx-auto px-3 sm:px-6 py-5 flex gap-6 lg:gap-8 items-start`}
       >
-        {/* Start Rail (Right in RTL): Sticky TOC on Articles, or Pinned Navigation on Main/Special Pages */}
-        <aside className="wiki-no-print hidden lg:block w-[200px] xl:w-[215px] shrink-0">
-          {isReadingArticle && activeArticle ? (
+        {/* Start Rail (Right in RTL): Sticky TOC on Articles only; Main Navigation opens via Header Side Menu Button */}
+        {isReadingArticle && activeArticle && (
+          <aside className="wiki-no-print hidden lg:block w-[200px] xl:w-[215px] shrink-0">
             <ArticleTocSidebar
               article={activeArticle}
               activeSectionId={activeSectionId}
@@ -776,15 +826,8 @@ export default function App() {
                 }
               }}
             />
-          ) : (
-            <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pl-2">
-              <MainNavContent
-                onNavigate={navigate}
-                onRandomArticle={handleRandomArticle}
-              />
-            </div>
-          )}
-        </aside>
+          </aside>
+        )}
 
         {/* Center Column: Primary Encyclopedia Content */}
         <main className={`wiki-print-full flex-1 min-w-0 ${textScaleClass}`}>
@@ -939,6 +982,8 @@ export default function App() {
               appearance={appearance}
               onChangeAppearance={setAppearance}
               onNavigate={navigate}
+              cookieConsent={cookieConsent}
+              onOpenCookieSettings={() => setCookieSettingsOpen(true)}
             />
           )}
 
@@ -1069,9 +1114,69 @@ export default function App() {
             >
               خريطة الموقع
             </a>
+            <button
+              type="button"
+              onClick={() => setCookieSettingsOpen(true)}
+              className="wiki-link cursor-pointer"
+            >
+              ملفات تعريف الارتباط
+            </button>
           </nav>
         </div>
       </footer>
+
+      <CookieConsentBanner
+        consent={cookieConsent}
+        settingsOpen={cookieSettingsOpen}
+        onOpenSettings={() => setCookieSettingsOpen(true)}
+        onCloseSettings={() => setCookieSettingsOpen(false)}
+        onAcceptAll={() => {
+          const next = saveCookieConsent({ preferences: true, history: true });
+          setCookieConsent(next);
+          setAppearanceCookie(appearance, true);
+          setUiStateCookie({ appearancePinned, tocHidden }, true);
+          if (activeArticle) {
+            setRecentArticles(
+              recordRecentArticleCookie(
+                { slug: activeArticle.slug, title: activeArticle.title },
+                true
+              )
+            );
+          }
+          setCookieSettingsOpen(false);
+        }}
+        onAcceptEssentialOnly={() => {
+          const next = saveCookieConsent({ preferences: false, history: false });
+          setCookieConsent(next);
+          setRecentArticles([]);
+          setCookieSettingsOpen(false);
+        }}
+        onSaveCustom={(prefs) => {
+          const next = saveCookieConsent(prefs);
+          setCookieConsent(next);
+          if (next.preferences) {
+            setAppearanceCookie(appearance, true);
+            setUiStateCookie({ appearancePinned, tocHidden }, true);
+          }
+          if (!next.history) {
+            setRecentArticles([]);
+          } else if (activeArticle) {
+            setRecentArticles(
+              recordRecentArticleCookie(
+                { slug: activeArticle.slug, title: activeArticle.title },
+                true
+              )
+            );
+          }
+          setCookieSettingsOpen(false);
+        }}
+        onClearNonEssential={() => {
+          clearNonEssentialCookies();
+          const next = saveCookieConsent({ preferences: false, history: false });
+          setCookieConsent(next);
+          setRecentArticles([]);
+        }}
+      />
     </div>
   );
 }
