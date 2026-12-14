@@ -6,7 +6,6 @@ import {
   WikiRoute,
 } from '../types/wiki';
 import { WIKI_PORTALS } from '../data/wikiData';
-import { SideMenuCalendarWidget } from './WikiCalendarWidget';
 import { RecentArticleCookieEntry } from '../utils/cookieManager';
 
 interface MainNavLinksProps {
@@ -215,7 +214,6 @@ export const MainMenuDrawer: React.FC<MainMenuDrawerProps> = ({
             <X className="w-4 h-4" />
           </button>
         </div>
-        <SideMenuCalendarWidget />
         <MainNavContent
           onNavigate={onNavigate}
           onRandomArticle={onRandomArticle}

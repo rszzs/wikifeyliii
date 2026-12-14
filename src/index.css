@@ -102,6 +102,48 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Official Wikipedia Footnotes & References (MediaWiki .reflist / ol.references) */
+.wiki-reflist {
+  font-size: 0.8125rem;
+  line-height: 1.62;
+  color: var(--wiki-text);
+}
+
+.wiki-reflist-columns {
+  column-width: 28em;
+  column-gap: 2.25em;
+}
+
+.wiki-references {
+  list-style-type: decimal;
+  padding-right: 2.15em;
+  padding-left: 0;
+  margin: 0;
+}
+
+.wiki-references > li {
+  break-inside: avoid-column;
+  page-break-inside: avoid;
+  margin-bottom: 0.45em;
+  padding: 0.15rem 0.35rem;
+  border-radius: 2px;
+  transition: background-color 0.25s ease;
+}
+
+.wiki-references > li::marker {
+  color: var(--wiki-text-muted);
+  font-size: 0.92em;
+  font-variant-numeric: tabular-nums;
+}
+
+.wiki-references > li.wiki-ref-highlighted {
+  background-color: #eaf3ff;
+}
+
+.dark .wiki-references > li.wiki-ref-highlighted {
+  background-color: #1e2d40;
+}
+
 /* Print Stylesheet for "نسخة للطباعة" */
 @media print {
   .wiki-no-print {

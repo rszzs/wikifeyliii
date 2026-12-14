@@ -76,12 +76,13 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
   const [copiedPermalink, setCopiedPermalink] = useState(false);
   const [navboxCollapsed, setNavboxCollapsed] = useState(false);
 
-  // Reference Hover Popover state
+  // Reference Hover Popover & Active Target Highlight state
   const [hoveredRef, setHoveredRef] = useState<{
     ref: WikiReference;
     top: number;
     left: number;
   } | null>(null);
+  const [activeRefId, setActiveRefId] = useState<number | null>(null);
 
   // Editor state
   const [draftText, setDraftText] = useState('');
@@ -125,6 +126,7 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
     setDiffOldId(article.revisions[1]?.id || article.revisions[0]?.id || '');
     setDiffNewId(article.revisions[0]?.id || '');
     setShowDiffPanel(false);
+    setActiveRefId(null);
   }, [article.slug, activeTab, editSectionId]);
 
   useEffect(() => {
@@ -197,9 +199,32 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
   };
 
   const handleReferenceClick = (refId: number) => {
+    setActiveRefId(refId);
     const el = document.getElementById(`ref-${refId}`);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
+
+  const handleReferenceBacklink = (refId: number) => {
+    const citeEl = document.querySelector<HTMLElement>(
+      `[data-cite-ref="${refId}"]`
+    );
+    if (citeEl) {
+      citeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      citeEl.focus({ preventScroll: true });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    setActiveRefId(null);
+  };
+
+  const extractDomainLabel = (url?: string): string | null => {
+    if (!url || !/^https?:\/\//i.test(url)) return null;
+    try {
+      return new URL(url).hostname.replace(/^www\./i, '');
+    } catch {
+      return null;
     }
   };
 
@@ -673,52 +698,108 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
             </section>
           )}
 
-          {/* References */}
+          {/* Official Wikipedia Footnotes & References (reflist multi-column layout) */}
           {article.references.length > 0 && (
             <section id="sec_references" className="mt-7 scroll-mt-20">
-              <h2 className="font-wiki-serif text-[1.4rem] font-normal text-[#202122] dark:text-[#eaecf0] pb-1 mb-3 border-b border-[#a2a9b1] dark:border-[#3a3d42]">
-                المراجع
-              </h2>
-              <ol className="list-decimal pr-6 space-y-2 text-[13px] text-[#202122] dark:text-[#eaecf0] md:columns-2 gap-8">
-                {article.references.map((ref) => (
-                  <li
-                    key={ref.id}
-                    id={`ref-${ref.id}`}
-                    className="break-inside-avoid pb-1"
+              <div className="flex items-baseline justify-between gap-2 pb-1 mb-3 border-b border-[#a2a9b1] dark:border-[#3a3d42]">
+                <h2 className="font-wiki-serif text-[1.45rem] font-normal text-[#202122] dark:text-[#eaecf0]">
+                  المراجع
+                </h2>
+                <span className="wiki-no-print text-xs text-[#54595d] dark:text-[#a2a9b1] shrink-0">
+                  [
+                  <button
+                    type="button"
+                    onClick={() => onChangeTab('source')}
+                    className="wiki-link mx-0.5"
                   >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        window.scrollTo({ top: 0, behavior: 'smooth' })
-                      }
-                      title="العودة للأعلى"
-                      className="wiki-link ml-1.5 text-xs"
-                    >
-                      ↑
-                    </button>
-                    <span>{ref.text}</span>
-                    {ref.publisher && (
-                      <span className="text-[#54595d] dark:text-[#a2a9b1]">
-                        {' '}— {ref.publisher}
-                        {ref.year ? ` (${ref.year})` : ''}
-                      </span>
-                    )}
-                    {ref.url && /^https?:\/\//i.test(ref.url) && (
-                      <>
-                        {' '}
-                        <a
-                          href={ref.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="wiki-link text-xs break-all"
-                        >
-                          [المصدر الإلكتروني ↗]
-                        </a>
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ol>
+                    عدّل
+                  </button>
+                  ]
+                </span>
+              </div>
+
+              <div
+                className={`wiki-reflist ${
+                  article.references.length >= 2 ? 'wiki-reflist-columns' : ''
+                }`}
+              >
+                <ol className="wiki-references">
+                  {article.references.map((ref) => {
+                    const hasValidUrl = Boolean(
+                      ref.url && /^https?:\/\//i.test(ref.url)
+                    );
+                    const domain = extractDomainLabel(ref.url);
+                    const showAuthor =
+                      Boolean(ref.author) && !ref.text.includes(ref.author!);
+                    const showPublisher =
+                      Boolean(ref.publisher) &&
+                      !ref.text.includes(ref.publisher!);
+                    const showYear =
+                      Boolean(ref.year) && !ref.text.includes(ref.year!);
+
+                    return (
+                      <li
+                        key={ref.id}
+                        id={`ref-${ref.id}`}
+                        className={
+                          activeRefId === ref.id ? 'wiki-ref-highlighted' : ''
+                        }
+                      >
+                        <span className="wiki-no-print inline-block ml-1.5 select-none">
+                          <button
+                            type="button"
+                            onClick={() => handleReferenceBacklink(ref.id)}
+                            title="العودة إلى موضع الاستشهاد في النص"
+                            aria-label={`العودة إلى الاستشهاد رقم ${ref.id}`}
+                            className="wiki-link font-bold text-[11px] leading-none p-0 border-0 bg-transparent align-baseline"
+                          >
+                            ^
+                          </button>
+                        </span>
+
+                        <cite className="not-italic">
+                          {showAuthor && (
+                            <span>{ref.author}، </span>
+                          )}
+                          {hasValidUrl ? (
+                            <a
+                              href={ref.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="wiki-link"
+                            >
+                              {ref.text}
+                              <span
+                                aria-hidden="true"
+                                className="inline-block mr-0.5 text-[10px] opacity-80"
+                              >
+                                ↗
+                              </span>
+                            </a>
+                          ) : (
+                            <span>{ref.text}</span>
+                          )}
+                          {showPublisher && (
+                            <span className="text-[#54595d] dark:text-[#a2a9b1]">
+                              {' '}— {ref.publisher}
+                            </span>
+                          )}
+                          {showYear && (
+                            <span className="text-[#54595d] dark:text-[#a2a9b1] tabular-nums">
+                              {' '}({ref.year})
+                            </span>
+                          )}
+                          {domain && (
+                            <span className="text-[11px] text-[#72777d] dark:text-[#8c9299] mr-1">
+                              ({domain})
+                            </span>
+                          )}
+                        </cite>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
             </section>
           )}
 

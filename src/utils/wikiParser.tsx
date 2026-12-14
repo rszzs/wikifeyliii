@@ -290,6 +290,7 @@ export const InlineWikiText: React.FC<InlineWikiTextProps> = ({
             <sup key={idx} className="mx-0.5 text-[0.75em] leading-none">
               <button
                 type="button"
+                data-cite-ref={refId}
                 onClick={() => onReferenceClick?.(refId)}
                 onMouseEnter={(e) => {
                   if (refObj && onReferenceHover) {
