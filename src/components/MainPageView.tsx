@@ -11,7 +11,6 @@ import {
 import { WikiArticle, WikiRoute } from '../types/wiki';
 import { InlineWikiText } from '../utils/wikiParser';
 import { handleSpaLinkClick, routeToUrl } from '../utils/seoManager';
-import { MainPageDateBar } from './WikiCalendarWidget';
 
 interface MainPageViewProps {
   articles: WikiArticle[];
@@ -230,9 +229,6 @@ export const MainPageView: React.FC<MainPageViewProps> = ({
           ))}
         </nav>
       </section>
-
-      {/* Hijri, Gregorian & Lunar/Nowruzi Calendar directly beneath the Welcome Banner */}
-      <MainPageDateBar onNavigate={onNavigate} />
 
       {/* Official Two-Column Arabic Wikipedia Main Page Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">

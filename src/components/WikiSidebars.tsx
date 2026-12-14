@@ -311,7 +311,9 @@ export const ArticleTocSidebar: React.FC<ArticleTocSidebarProps> = ({
           </button>
         </li>
 
-        {article.sections.map((sec) => (
+        {article.sections
+          .filter((sec) => sec.id !== 'sources_and_archiving')
+          .map((sec) => (
           <li key={sec.id} className={sec.level === 3 ? 'pr-4' : ''}>
             <button
               type="button"

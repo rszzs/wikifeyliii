@@ -223,6 +223,13 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
       ? computeLineDiff(oldRev.contentSnapshot, newRev.contentSnapshot)
       : [];
 
+  const documentationSection = article.sections.find(
+    (s) => s.id === 'sources_and_archiving'
+  );
+  const mainBodySections = article.sections.filter(
+    (s) => s.id !== 'sources_and_archiving'
+  );
+
   return (
     <article id="top" className="min-w-0">
       {/* Official Vector 2022 Title Header Row */}
@@ -562,7 +569,7 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
 
           {/* Article Sections */}
           <div className="mt-6 space-y-6">
-            {article.sections.map((section) => (
+            {mainBodySections.map((section) => (
               <section key={section.id} id={section.id} className="scroll-mt-20">
                 {section.level === 2 ? (
                   <div className="flex items-baseline justify-between gap-2 pb-1 mb-3 border-b border-[#a2a9b1] dark:border-[#3a3d42]">
@@ -851,26 +858,70 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
             </div>
           )}
 
-          {/* Site Name & Publisher Information Box */}
+          {/* Compact Wikipedia-Style Small Documentation & Attribution Footer */}
           <aside
-            aria-label="معلومات الموقع والناشر"
-            className="mt-4 px-4 py-3 bg-[#f8f9fa] dark:bg-[#14191f] border border-[#c8ccd1] dark:border-[#3a3d42] rounded-[2px] text-[12.5px] text-[#54595d] dark:text-[#a2a9b1] space-y-2"
+            id="sources_and_archiving"
+            aria-label="التوثيق والمصادر ومعلومات الصفحة"
+            className="mt-5 pt-3 border-t border-[#eaecf0] dark:border-[#272c33] text-[11.5px] leading-relaxed text-[#54595d] dark:text-[#a2a9b1] space-y-2"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#eaecf0] dark:border-[#272c33]">
+            {documentationSection && documentationSection.paragraphs.length > 0 && (
+              <div className="space-y-1">
+                {documentationSection.paragraphs.map((p, idx) => (
+                  <p key={idx}>
+                    {idx === 0 && (
+                      <span className="font-semibold text-[#202122] dark:text-[#d6dade] ml-1">
+                        ملاحظة توثيقية:
+                      </span>
+                    )}
+                    <InlineWikiText
+                      text={p}
+                      articleLookup={articleLookup}
+                      references={article.references}
+                      onNavigateArticle={(slug) =>
+                        onNavigate({ view: 'article', slug })
+                      }
+                      onCreateRedLink={onCreateRedLink}
+                      onReferenceHover={handleReferenceHover}
+                      onReferenceClick={handleReferenceClick}
+                    />
+                  </p>
+                ))}
+              </div>
+            )}
+
+            <div className="pt-2 border-t border-dashed border-[#eaecf0] dark:border-[#272c33] flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px]">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <a
                   href={routeToUrl({ view: 'main' })}
                   onClick={(e) =>
                     handleSpaLinkClick(e, () => onNavigate({ view: 'main' }))
                   }
-                  className="font-wiki-serif text-sm font-bold text-[#202122] dark:text-[#eaecf0] hover:text-[#3366cc] dark:hover:text-[#6b9eff]"
+                  className="font-semibold text-[#202122] dark:text-[#eaecf0] hover:text-[#3366cc] dark:hover:text-[#6b9eff]"
                 >
                   {WIKI_SITE_INFO.fullName}
                 </a>
-                <span className="text-[11px] text-[#72777d] dark:text-[#8c9299]">
-                  ({WIKI_SITE_INFO.alternateName})
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">
+                  آخر تعديل: {article.lastModified}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">
+                  المراجع: {article.references.length}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  الترخيص:{' '}
+                  <a
+                    href={WIKI_SITE_INFO.licenseUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="wiki-link"
+                  >
+                    CC BY-SA 4.0
+                  </a>
                 </span>
               </div>
+
               <button
                 type="button"
                 onClick={() => {
@@ -882,55 +933,20 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
                   setCopiedPermalink(true);
                   setTimeout(() => setCopiedPermalink(false), 2000);
                 }}
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 text-[11.5px] text-[#3366cc] dark:text-[#6b9eff] bg-white dark:bg-[#181e24] border border-[#c8ccd1] dark:border-[#3a3d42] rounded-[2px] hover:bg-[#eaecf0] dark:hover:bg-[#20272e] cursor-pointer"
+                className="wiki-no-print inline-flex items-center gap-1 text-[11px] text-[#3366cc] dark:text-[#6b9eff] hover:underline cursor-pointer shrink-0"
               >
                 {copiedPermalink ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-[#14866d]" />
-                    <span>تم نسخ رابط المقالة</span>
+                    <Check className="w-3 h-3 text-[#14866d]" />
+                    <span>تم نسخ الرابط</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-3.5 h-3.5" />
+                    <Copy className="w-3 h-3" />
                     <span>نسخ الرابط الدائم</span>
                   </>
                 )}
               </button>
-            </div>
-            <p className="leading-relaxed text-[#202122] dark:text-[#d6dade]">
-              {WIKI_SITE_INFO.description}
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-1 pt-1 text-[12px]">
-              <div>
-                <span className="font-semibold text-[#202122] dark:text-[#eaecf0]">
-                  الناشر والتحرير:{' '}
-                </span>
-                <span>{WIKI_SITE_INFO.editorialTeam}</span>
-              </div>
-              <div>
-                <span className="font-semibold text-[#202122] dark:text-[#eaecf0]">
-                  اللغة والترخيص:{' '}
-                </span>
-                <a
-                  href={WIKI_SITE_INFO.licenseUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="wiki-link"
-                >
-                  CC BY-SA 4.0
-                </a>
-                <span> · العربية</span>
-              </div>
-              <div className="tabular-nums">
-                <span className="font-semibold text-[#202122] dark:text-[#eaecf0]">
-                  توثيق المقالة:{' '}
-                </span>
-                <span>
-                  {article.references.length} مصادر ·{' '}
-                  {article.keywords?.length || 0} كلمة مفتاحية · آخر تعديل:{' '}
-                  {article.lastModified}
-                </span>
-              </div>
             </div>
           </aside>
         </div>

@@ -72,7 +72,7 @@ import {
 } from './components/SpecialPages';
 
 const STORAGE_KEYS = {
-  ARTICLES: 'wikifeyli_v13_articles',
+  ARTICLES: 'wikifeyli_v14_articles',
   CHANGES: 'wikifeyli_v12_changes',
   ACCOUNTS: 'wikifeyli_v11_accounts',
   SESSION: 'wikifeyli_v11_session',
@@ -333,7 +333,9 @@ export default function App() {
     }
 
     const sectionIds = [
-      ...activeArticle.sections.map((s) => s.id),
+      ...activeArticle.sections
+        .filter((s) => s.id !== 'sources_and_archiving')
+        .map((s) => s.id),
       'sec_see_also',
       'sec_references',
     ];
